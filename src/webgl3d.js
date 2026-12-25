@@ -213,6 +213,7 @@ attribute float aCut;
 uniform mat4 uViewProj;
 uniform mat4 uModel;
 uniform vec2 uUvScale;
+uniform vec2 uUvOffset;
 
 varying vec3 vWorldPos;
 varying vec3 vWorldNorm;
@@ -228,7 +229,7 @@ void main() {
   vec4 wp = uModel * vec4(aPos, 1.0);
   vWorldPos = wp.xyz;
   vWorldNorm = safeNorm3((uModel * vec4(aNorm, 0.0)).xyz);
-  vUv = aUv * uUvScale;
+  vUv = aUv * uUvScale + uUvOffset;
   vCut = aCut;
   gl_Position = uViewProj * wp;
 }
@@ -474,6 +475,7 @@ export class IzakayaRenderer3D {
       uViewProj: gl.getUniformLocation(this.program, 'uViewProj'),
       uModel: gl.getUniformLocation(this.program, 'uModel'),
       uUvScale: gl.getUniformLocation(this.program, 'uUvScale'),
+      uUvOffset: gl.getUniformLocation(this.program, 'uUvOffset'),
       uTex: gl.getUniformLocation(this.program, 'uTex'),
       uTint: gl.getUniformLocation(this.program, 'uTint'),
       uEmissive: gl.getUniformLocation(this.program, 'uEmissive'),
@@ -582,6 +584,7 @@ export class IzakayaRenderer3D {
     const tint = opts.tint || [1, 1, 1];
     const emissive = opts.emissive || [0, 0, 0];
     const uvScale = opts.uvScale || [1, 1];
+    const uvOffset = opts.uvOffset || [0, 0];
     const specPower = opts.specPower ?? 24.0;
     const specStrength = opts.specStrength ?? 0.22;
     const alpha = opts.alpha ?? 1.0;
@@ -591,6 +594,7 @@ export class IzakayaRenderer3D {
     gl.uniform1i(this.locs.uTex, 0);
     gl.uniformMatrix4fv(this.locs.uModel, false, modelMat);
     gl.uniform2f(this.locs.uUvScale, uvScale[0], uvScale[1]);
+    gl.uniform2f(this.locs.uUvOffset, uvOffset[0], uvOffset[1]);
     gl.uniform3f(this.locs.uTint, tint[0], tint[1], tint[2]);
     gl.uniform3f(this.locs.uEmissive, emissive[0], emissive[1], emissive[2]);
     gl.uniform1f(this.locs.uSpecPower, specPower);
@@ -677,21 +681,22 @@ export class IzakayaRenderer3D {
     gl.uniformMatrix4fv(this.locs.uViewProj, false, viewProj);
     gl.uniform3f(this.locs.uCamPos, camPos[0], camPos[1], camPos[2]);
 
-    // 1. Hinoki Cutting Board & Dark Walnut Counter Base (extra wide counter apron for 16:9 full bleed)
-    const boardLen = 14.0;
-    const boardZ = -4.2;
+    // 1. Hinoki Cutting Board & Dark Walnut Counter Base (scrolling wood grain + full 16:9 reach)
+    const scrollWorld = sim.distanceTraveled * 0.055;
+    const boardLen = 18.0;
+    const boardZ = -5.2;
     this._drawMesh(
       this.meshes.box,
       mat4TRS(0, -0.09, boardZ, 0, 0, 0, BOARD_HALF_W * 2, 0.18, boardLen),
       'hinoki',
-      { uvScale: [1.2, 5.0], specPower: 38, specStrength: 0.32 }
+      { uvScale: [1.2, 6.4], uvOffset: [0, -scrollWorld * 0.36], specPower: 38, specStrength: 0.32 }
     );
     // Counter dark under-apron (extends across full 16:9 izakaya bar counter)
     this._drawMesh(
       this.meshes.box,
       mat4TRS(0, -0.58, boardZ, 0, 0, 0, 16.0, 0.82, boardLen + 1.0),
       'counterDark',
-      { uvScale: [6.0, 4.0], specPower: 12, specStrength: 0.08 }
+      { uvScale: [6.0, 5.2], uvOffset: [0, -scrollWorld * 0.28], specPower: 12, specStrength: 0.08 }
     );
     // Brass board edge rails
     for (const side of [-1, 1]) {
@@ -700,6 +705,56 @@ export class IzakayaRenderer3D {
         mat4TRS(side * (BOARD_HALF_W + 0.05), -0.03, boardZ, 0, 0, 0, 0.09, 0.22, boardLen),
         'counterDark',
         { tint: [0.55, 0.38, 0.24], specPower: 28, specStrength: 0.22 }
+      );
+    }
+
+    // 1b. Physical 3D Distance Ruler Lines & 50cm Golden Threshold Bars rushing under the tofu!
+    for (let cm = 10; cm <= TOTAL_DISTANCE_CM; cm += 10) {
+      const mz = -(cm - sim.distanceTraveled) * 0.055;
+      if (mz < -10.5 || mz > 2.6) continue;
+      const isMajor = cm % 50 === 0;
+      if (isMajor) {
+        this._drawMesh(
+          this.meshes.box,
+          mat4TRS(0, 0.004, mz, 0, 0, 0, BOARD_HALF_W * 1.96, 0.008, 0.055),
+          'white',
+          {
+            tint: [0.96, 0.78, 0.42],
+            emissive: cm === 250 ? [0.65, 0.18, 0.10] : [0.32, 0.22, 0.08],
+            specPower: 42,
+            specStrength: 0.35,
+          }
+        );
+      } else {
+        for (const side of [-1, 1]) {
+          this._drawMesh(
+            this.meshes.box,
+            mat4TRS(side * (BOARD_HALF_W - 0.14), 0.004, mz, 0, 0, 0, 0.22, 0.006, 0.024),
+            'counterDark',
+            { tint: [0.48, 0.32, 0.18], specPower: 18, specStrength: 0.12 }
+          );
+        }
+      }
+    }
+
+    // 1c. Flanking Side-Counter Props (Sake Bottles & Ceramic Dishes) gliding past left & right!
+    const propSpacing = 2.4;
+    const propOffset = scrollWorld % propSpacing;
+    for (let i = 0; i < 6; i += 1) {
+      const pz = -9.6 + i * propSpacing + propOffset;
+      if (pz < -10.2 || pz > 2.4) continue;
+      const isEven = (Math.floor(scrollWorld / propSpacing) + i) % 2 === 0;
+      this._drawMesh(
+        isEven ? this.meshes.cyl : this.meshes.bowl,
+        mat4TRS(-BOARD_HALF_W - 0.58, isEven ? 0.22 : 0.02, pz, 0, 0, 0, isEven ? 0.24 : 0.26, isEven ? 0.62 : 0.22, isEven ? 0.24 : 0.26),
+        isEven ? 'sakeLabel' : 'ceramic',
+        { specPower: 40, specStrength: 0.4 }
+      );
+      this._drawMesh(
+        !isEven ? this.meshes.cyl : this.meshes.bowl,
+        mat4TRS(BOARD_HALF_W + 0.58, !isEven ? 0.22 : 0.02, pz, 0, 0, 0, !isEven ? 0.24 : 0.26, !isEven ? 0.62 : 0.22, !isEven ? 0.24 : 0.26),
+        !isEven ? 'sakeLabel' : 'ceramic',
+        { specPower: 40, specStrength: 0.4 }
       );
     }
 
@@ -775,7 +830,7 @@ export class IzakayaRenderer3D {
       : -7.8 + progress * 5.65;
     this._renderChef(sim, chefZ);
 
-    // 4. Player's Live Sliced 3D Tofu Block
+    // 4. Player's Live Sliced 3D Tofu Block (with lively forward-sliding bob & wet trail!)
     let tofuPosX = sim.tofuX;
     let tofuPosY = 0;
     let tofuPosZ = 0;
@@ -784,6 +839,22 @@ export class IzakayaRenderer3D {
     let sx = 1.0 + sim.tofuJiggle * 0.12;
     let sy = 1.0 - sim.tofuJiggle * 0.10;
     let sz = 1.0 + sim.tofuJiggle * 0.08;
+
+    if (sim.state === 'playing') {
+      const stride = Math.sin(sim.time * 11.0);
+      tofuPosY = Math.abs(stride) * 0.022;
+      tofuRx = -0.055 - stride * 0.024;
+      for (let tIdx = 0; tIdx < 3; tIdx += 1) {
+        const tz = 0.42 + tIdx * 0.36 + ((scrollWorld * 2.2) % 0.36);
+        const tw = Math.max(0.18, 0.52 * Math.sqrt(Math.max(0.1, sim.remainingPct / 100)) * (1 - tIdx * 0.16));
+        this._drawMesh(
+          this.meshes.box,
+          mat4TRS(sim.tofuX, 0.003, tz, 0, 0, 0, tw, 0.004, 0.24),
+          'white',
+          { tint: [0.95, 0.96, 1.0], specPower: 64, specStrength: 0.6, alpha: 0.16 - tIdx * 0.04 }
+        );
+      }
+    }
 
     if (sim.state === 'victory') {
       // Slow-mo Tofu Headbutt KO launch into Chef's forehead!
