@@ -1,98 +1,213 @@
 /**
- * Tofu Slasher 3D — True Full-Bleed Responsive Bilingual Canvas 2D HUD
- * Adapts cleanly to BOTH 16:9 Desktop (1280x720+) AND 9:16 Mobile (390x800+)
- * with zero stretched coordinates, zero clipped buttons, full-bleed 3D izakaya kitchen
- * visible behind the HUD, and portal-gated Rewarded Ad buttons (REVIVE 50% TOFU & 2x SCORE).
+ * Tofu Slasher 3D — Faithful 1:1 Zangeki Tofu (斬撃豆腐) Minimalist Canvas 2D HUD
+ * Zero heavy glass boxes! Adapts seamlessly to BOTH 16:9 Desktop (right-side column keeping
+ * the center cutting board, tofu, and chef 100% unobstructed) AND 9:16 Mobile (clean translucent
+ * bottom stack keeping hero tofu clearly visible above the UI).
+ * Supports EN / 中文 / 日本語 instant toggle and portal-gated Rewarded Ad placements.
  */
 
 const COPY = {
   en: {
+    langLabel: 'EN',
+    subtitle: 'TOFU SLASHER 3D',
     start: 'START',
     leaderboard: 'LEADERBOARD',
     practice: 'PRACTICE',
     modes: {
-      normal: { name: 'CHEF', tag: 'Normal · 6 Phases' },
-      hard: { name: 'IAIDO', tag: 'Hard · Delayed Detonation' },
-      extreme: { name: '3-BLADE', tag: 'Extreme · Triple Fan' },
+      normal: {
+        name: 'CHEF',
+        diff: 'NORMAL',
+        line1: 'Advance 300 cm down the board.',
+        line2: 'Ram his forehead with your tofu corner.',
+      },
+      hard: {
+        name: 'IAIDO',
+        diff: 'HARD',
+        line1: 'Lingering cuts stay on the board.',
+        line2: 'They detonate together on the sheath-click.',
+      },
+      extreme: {
+        name: '3-BLADE',
+        diff: 'VERY HARD',
+        line1: 'Three blades strike at once.',
+        line2: 'Thread the narrow gaps between them.',
+      },
     },
     best: 'BEST',
     cleared: 'CLEARED',
-    tofuLeft: 'TOFU',
-    remaining: 'LEFT',
-    graze: 'GRAZE! +150',
-    practiceBadge: 'PRACTICE MODE',
+    cmLeft: (cm) => `${cm} cm left`,
+    fromChef: (cm) => `${cm} cm from the Chef`,
+    graze: 'GRAZE +150',
+    practiceBadge: 'PRACTICE',
     practiceTitle: 'PRACTICE STAGE JUMP',
     practiceNote: 'Jump to any 50 cm phase. Does not overwrite Leaderboard PB.',
-    leaderboardTitle: 'IZAKAYA LEADERBOARD',
+    leaderboardTitle: 'LEADERBOARD',
     loading: 'Loading...',
     close: 'CLOSE',
-    victoryTitle: 'CHEF KNOCKED OUT!',
-    victorySub: 'Your tofu corner landed a direct forehead KO!',
-    defeatTitle: 'MISO SOUP DEFEAT',
-    defeatSub: 'Less than 10% tofu survived the chef’s blade...',
-    distance: 'DISTANCE',
-    grazes: 'GRAZES',
+    victoryTitle: 'You knocked out the Chef!',
+    victorySub: 'Direct hit with your tofu corner.',
+    defeatTitle: 'You became a delicious bowl of Miso Soup.',
+    tofuLeft: 'TOFU',
     score: 'SCORE',
     playAgain: 'PLAY AGAIN',
-    reviveAd: '▶ REVIVE (50% TOFU)',
-    doubleScoreAd: '▶ 2× SCORE BONUS',
-    doubleClaimed: '2× SCORE CLAIMED!',
+    reviveAd: '▶ REVIVE 50%',
+    doubleScoreAd: '▶ 2× SCORE',
+    doubleClaimed: '2× SCORE CLAIMED',
     shareCard: 'SAVE CARD',
-    home: 'HOME',
-    dragHintDesktop: 'MOVE MOUSE, DRAG, OR PRESS A / D / ← / → TO STEER',
-    dragHintMobile: 'DRAG LEFT OR RIGHT TO DODGE THE BLADE',
+    home: 'TITLE',
   },
   zh: {
-    start: '开始挑战',
+    langLabel: '中文',
+    subtitle: '',
+    start: '开始',
     leaderboard: '排行榜',
     practice: '阶段练习',
     modes: {
-      normal: { name: '大厨模式', tag: '普通 · 六阶段斩击' },
-      hard: { name: '居合斩', tag: '困难 · 延迟齐爆' },
-      extreme: { name: '三刀流', tag: '极限 · 三重刀阵' },
+      normal: {
+        name: '主厨',
+        diff: '普通',
+        line1: '穿过 300 cm 砧板，躲开厨师的刀锋。',
+        line2: '用豆腐角，撞他的脑门。',
+      },
+      hard: {
+        name: '拔刀',
+        diff: '困难',
+        line1: '斩击线会滞留在空中与砧板上。',
+        line2: '听见収刀声的瞬间同时引爆。',
+      },
+      extreme: {
+        name: '三刃',
+        diff: '极难',
+        line1: '三把刀同时挥出密集斩击。',
+        line2: '钻进三刃之间的窄缝求生。',
+      },
     },
     best: '最佳',
     cleared: '已通关',
-    tofuLeft: '剩余豆腐',
-    remaining: '距离',
-    graze: '极限擦刀! +150',
+    cmLeft: (cm) => `还有 ${cm} cm`,
+    fromChef: (cm) => `离厨师还有 ${cm}cm`,
+    graze: '擦刀 +150',
     practiceBadge: '练习模式',
     practiceTitle: '阶段直达练习',
     practiceNote: '直达任意 50 cm 阶段，不覆盖排行榜最高分。',
-    leaderboardTitle: '居酒屋排行榜',
+    leaderboardTitle: '排行榜',
     loading: '加载中…',
     close: '关闭',
-    victoryTitle: '豆腐角撞飞大厨！',
-    victorySub: '你用最后的豆腐角成功击倒了大厨！',
-    defeatTitle: '惨变味噌汤豆腐丁…',
-    defeatSub: '豆腐剩余不足 10%，已被大厨切丁下锅。',
-    distance: '推进距离',
-    grazes: '擦刀次数',
-    score: '最终得分',
+    victoryTitle: '用豆腐角击倒了主厨！',
+    victorySub: '一记精准的豆腐角头槌！',
+    defeatTitle: '化作了一碗美味的味噌汤。',
+    tofuLeft: '剩余豆腐',
+    score: '得分',
     playAgain: '再来一局',
-    reviveAd: '▶ 看广告复活 (50%豆腐)',
-    doubleScoreAd: '▶ 看广告双倍得分',
-    doubleClaimed: '已领取 2× 得分！',
+    reviveAd: '▶ 复活 50%',
+    doubleScoreAd: '▶ 2× 得分',
+    doubleClaimed: '已领取 2× 得分',
     shareCard: '保存战绩卡',
-    home: '返回主界面',
-    dragHintDesktop: '移动鼠标、拖动或按 A / D / ← / → 闪避刀锋',
-    dragHintMobile: '左右拖动屏幕闪避刀锋',
+    home: '返回标题',
+  },
+  ja: {
+    langLabel: '日本語',
+    subtitle: '',
+    start: '開始',
+    leaderboard: 'ランキング',
+    practice: '練習',
+    modes: {
+      normal: {
+        name: '板前',
+        diff: '普通',
+        line1: '300 cm のまな板を突き進め。',
+        line2: '豆腐の角で、あいつの額をぶつけろ。',
+      },
+      hard: {
+        name: '抜刀',
+        diff: '困難',
+        line1: '残る斬撃線がまな板に刻まれる。',
+        line2: '収刀の音とともに一斉に炸裂する。',
+      },
+      extreme: {
+        name: '三刃',
+        diff: '極難',
+        line1: '三本の刃が同時に襲いかかる。',
+        line2: '三刃のわずかな隙間をくぐり抜けろ。',
+      },
+    },
+    best: 'ベスト',
+    cleared: 'クリア',
+    cmLeft: (cm) => `残り ${cm} cm`,
+    fromChef: (cm) => `料理長まであと ${cm}cm`,
+    graze: 'かすり +150',
+    practiceBadge: '練習',
+    practiceTitle: 'ステージ練習',
+    practiceNote: '任意の 50 cm 地点から開始（記録は保存されません）。',
+    leaderboardTitle: 'ランキング',
+    loading: '読み込み中…',
+    close: '閉じる',
+    victoryTitle: '料理長をノックアウト！',
+    victorySub: '豆腐の角が額にクリーンヒット！',
+    defeatTitle: '美味しい味噌汁になりました。',
+    tofuLeft: '残り豆腐',
+    score: 'スコア',
+    playAgain: 'もう一度',
+    reviveAd: '▶ 50%で復活',
+    doubleScoreAd: '▶ スコア 2×',
+    doubleClaimed: 'スコア 2× 獲得済',
+    shareCard: '記録保存',
+    home: 'タイトル',
   },
 };
 
-function roundRect(ctx, x, y, w, h, r) {
-  const rad = Math.min(r, w * 0.5, h * 0.5);
+const FONT_SERIF = '"Hiragino Mincho ProN", "Songti SC", "Yu Mincho", Georgia, serif';
+const FONT_COND = '"DIN Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+const FONT_SANS = '"Hiragino Sans", "PingFang SC", "Helvetica Neue", Arial, sans-serif';
+
+function drawTextShadow(ctx, text, x, y, maxW) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 2;
+  if (maxW) ctx.fillText(text, x, y, maxW);
+  else ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function drawMuteIcon(ctx, cx, cy, muted, size = 18) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = muted ? 'rgba(255, 110, 96, 0.92)' : 'rgba(245, 242, 236, 0.92)';
+  ctx.fillStyle = muted ? 'rgba(255, 110, 96, 0.92)' : 'rgba(245, 242, 236, 0.92)';
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const s = size * 0.5;
+  // Speaker body
   ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.lineTo(x + w - rad, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-  ctx.lineTo(x + w, y + h - rad);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-  ctx.lineTo(x + rad, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-  ctx.lineTo(x, y + rad);
-  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.moveTo(-s * 0.8, -s * 0.32);
+  ctx.lineTo(-s * 0.35, -s * 0.32);
+  ctx.lineTo(s * 0.15, -s * 0.75);
+  ctx.lineTo(s * 0.15, s * 0.75);
+  ctx.lineTo(-s * 0.35, s * 0.32);
+  ctx.lineTo(-s * 0.8, s * 0.32);
   ctx.closePath();
+  ctx.fill();
+
+  if (muted) {
+    ctx.beginPath();
+    ctx.moveTo(s * 0.42, -s * 0.35);
+    ctx.lineTo(s * 0.95, s * 0.35);
+    ctx.moveTo(s * 0.95, -s * 0.35);
+    ctx.lineTo(s * 0.42, s * 0.35);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(s * 0.25, 0, s * 0.42, -0.7, 0.7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(s * 0.25, 0, s * 0.75, -0.75, 0.75);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export class TofuHUD {
@@ -145,15 +260,14 @@ export class TofuHUD {
     const H = this.vh;
     ctx.clearRect(0, 0, W, H);
 
-    // Subtle white/warm impact flash on slice or KO
     if (sim.flashAlpha > 0.01) {
       ctx.fillStyle = sim.state === 'victory'
-        ? `rgba(255, 240, 200, ${sim.flashAlpha})`
-        : `rgba(255, 210, 170, ${sim.flashAlpha * 0.75})`;
+        ? `rgba(255, 245, 225, ${sim.flashAlpha})`
+        : `rgba(255, 235, 230, ${sim.flashAlpha * 0.65})`;
       ctx.fillRect(0, 0, W, H);
     }
 
-    const t = COPY[sim.language === 'zh' ? 'zh' : 'en'];
+    const t = COPY[sim.language] || COPY.en;
 
     if (sim.state === 'title') {
       this._renderTitle(ctx, sim, t, W, H);
@@ -170,315 +284,310 @@ export class TofuHUD {
     }
   }
 
-  _drawTopRightControls(ctx, sim, W, showLang = true) {
-    const isNarrow = W < 520;
-    const pad = isNarrow ? 14 : 22;
-    const btnH = isNarrow ? 36 : 42;
-    const muteW = isNarrow ? 46 : 54;
+  _drawMinimalTopRight(ctx, sim, t, W, showLang = true) {
+    const pad = W < 520 ? 16 : 24;
+    const muteW = 36;
+    const muteH = 34;
     const muteX = W - pad - muteW;
     const muteY = pad;
 
-    roundRect(ctx, muteX, muteY, muteW, btnH, 10);
-    ctx.fillStyle = 'rgba(20, 14, 10, 0.76)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(244, 224, 190, 0.35)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    ctx.fillStyle = sim.muted ? '#C86D5B' : '#F7EFE2';
-    ctx.font = `700 ${isNarrow ? 14 : 16}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(sim.muted ? 'OFF' : 'SFX', muteX + muteW / 2, muteY + btnH / 2 + 1);
-    this._addBtn('mute', muteX, muteY, muteW, btnH);
+    drawMuteIcon(ctx, muteX + muteW / 2, muteY + muteH / 2, sim.muted, 18);
+    this._addBtn('mute', muteX, muteY, muteW, muteH);
 
     if (showLang) {
-      const langW = isNarrow ? 52 : 62;
+      const langW = 54;
       const langX = muteX - 10 - langW;
-      roundRect(ctx, langX, muteY, langW, btnH, 10);
-      ctx.fillStyle = 'rgba(20, 14, 10, 0.76)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(244, 224, 190, 0.35)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.fillStyle = '#F7EFE2';
-      ctx.font = `700 ${isNarrow ? 14 : 15}px sans-serif`;
-      ctx.fillText(sim.language === 'zh' ? 'EN' : '中文', langX + langW / 2, muteY + btnH / 2 + 1);
-      this._addBtn('lang', langX, muteY, langW, btnH);
+      ctx.strokeStyle = 'rgba(234, 231, 223, 0.42)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(langX, muteY + 3, langW, muteH - 6);
+      ctx.fillStyle = '#EAE7DF';
+      ctx.font = `600 12px ${FONT_SANS}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(t.langLabel, langX + langW / 2, muteY + muteH / 2);
+      this._addBtn('lang', langX, muteY, langW, muteH);
     }
   }
 
   _renderTitle(ctx, sim, t, W, H) {
-    const isWide = W >= H * 1.1;
-    const panelW = Math.min(W - 32, isWide ? 620 : 460);
-    const cx = W / 2;
+    const aspect = W / Math.max(1, H);
+    const isDesktop = aspect >= 1.15;
 
-    // Soft top & bottom vignettes preserving live 3D izakaya kitchen in center
-    const topGradH = Math.min(H * 0.34, isWide ? 220 : 280);
-    const topG = ctx.createLinearGradient(0, 0, 0, topGradH);
-    topG.addColorStop(0, 'rgba(12, 8, 5, 0.84)');
-    topG.addColorStop(1, 'rgba(12, 8, 5, 0)');
-    ctx.fillStyle = topG;
-    ctx.fillRect(0, 0, W, topGradH);
+    this._drawMinimalTopRight(ctx, sim, t, W, true);
 
-    const botGradH = Math.min(H * 0.48, isWide ? 310 : 400);
-    const botG = ctx.createLinearGradient(0, H - botGradH, 0, H);
-    botG.addColorStop(0, 'rgba(12, 8, 5, 0)');
-    botG.addColorStop(0.42, 'rgba(12, 8, 5, 0.80)');
-    botG.addColorStop(1, 'rgba(10, 6, 4, 0.96)');
-    ctx.fillStyle = botG;
-    ctx.fillRect(0, H - botGradH, W, botGradH);
-
-    this._drawTopRightControls(ctx, sim, W, true);
-
-    // Title + Hanko stamp
-    const titleScale = isWide ? Math.min(1, H / 720) : Math.min(1, W / 420);
-    const titleY = isWide ? Math.max(58, H * 0.11) : Math.max(88, H * 0.13);
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#FBF4E8';
-    ctx.font = `800 ${Math.round(56 * titleScale)}px Georgia, "Times New Roman", serif`;
-    ctx.fillText('TOFU', cx - 18 * titleScale, titleY);
-
-    ctx.font = `800 ${Math.round(44 * titleScale)}px Georgia, "Times New Roman", serif`;
-    ctx.fillStyle = '#F0C78A';
-    ctx.fillText('SLASHER 3D', cx - 10 * titleScale, titleY + 50 * titleScale);
-
-    // Crimson 斬撃豆腐 hanko stamp
-    const stampSize = Math.round(48 * titleScale);
-    const stampX = Math.min(W - stampSize - 16, cx + (isWide ? 168 : 138) * titleScale);
-    ctx.save();
-    ctx.translate(stampX, titleY + 24 * titleScale);
-    ctx.rotate(0.06);
-    ctx.fillStyle = '#B8251E';
-    ctx.fillRect(-stampSize / 2, -stampSize / 2, stampSize, stampSize);
-    ctx.strokeStyle = '#F8E7CE';
-    ctx.lineWidth = 1.8;
-    ctx.strokeRect(-stampSize / 2 + 4, -stampSize / 2 + 4, stampSize - 8, stampSize - 8);
-    ctx.fillStyle = '#FBF4EA';
-    ctx.font = `700 ${Math.round(15 * titleScale)}px serif`;
-    ctx.fillText('斬撃', 0, -8 * titleScale);
-    ctx.fillText('豆腐', 0, 9 * titleScale);
-    ctx.restore();
-
-    // Bottom stack anchored cleanly from bottom edge (guaranteed inside viewport!)
-    const hintY = H - (isWide ? 22 : 28);
-    const utilH = isWide ? 44 : 48;
-    const utilY = hintY - 22 - utilH;
-    const startH = isWide ? 58 : 64;
-    const startY = utilY - 12 - startH;
-    const tabH = isWide ? 78 : 88;
-    const tabY = startY - 14 - tabH;
-
-    // 3-tab Difficulty Selector
-    const modes = ['normal', 'hard', 'extreme'];
-    const tabGap = 10;
-    const tabW = (panelW - tabGap * 2) / 3;
-    const tabStartX = cx - panelW / 2;
-
-    for (let i = 0; i < modes.length; i += 1) {
-      const m = modes[i];
-      const active = sim.difficulty === m;
-      const x = tabStartX + i * (tabW + tabGap);
-      const rec = sim.savedState.modes[m] || { bestCm: 0, bestPct: 0, cleared: false };
-
-      roundRect(ctx, x, tabY, tabW, tabH, 12);
-      ctx.fillStyle = active ? 'rgba(246, 232, 206, 0.96)' : 'rgba(28, 20, 15, 0.84)';
-      ctx.fill();
-      ctx.strokeStyle = active ? '#E8A84C' : 'rgba(244, 218, 178, 0.28)';
-      ctx.lineWidth = active ? 2.5 : 1.5;
-      ctx.stroke();
-
-      ctx.fillStyle = active ? '#1C130E' : '#F6ECE0';
-      ctx.font = `800 ${isWide ? 18 : 16}px Georgia, serif`;
-      ctx.fillText(t.modes[m].name, x + tabW / 2, tabY + tabH * 0.29, tabW - 12);
-
-      ctx.fillStyle = active ? '#69472B' : 'rgba(235, 212, 182, 0.72)';
-      ctx.font = `600 ${isWide ? 11 : 10}px sans-serif`;
-      ctx.fillText(t.modes[m].tag, x + tabW / 2, tabY + tabH * 0.56, tabW - 10);
-
-      ctx.fillStyle = rec.cleared ? (active ? '#B8251E' : '#F6D365') : (active ? '#4A3625' : 'rgba(235, 212, 182, 0.65)');
-      ctx.font = `700 ${isWide ? 12 : 11}px sans-serif`;
-      const pbText = rec.cleared
-        ? `${t.cleared} · ${rec.bestPct.toFixed(1)}%`
-        : `${t.best} ${rec.bestCm}cm`;
-      ctx.fillText(pbText, x + tabW / 2, tabY + tabH * 0.80, tabW - 10);
-
-      this._addBtn('mode', x, tabY, tabW, tabH, m);
-    }
-
-    // Primary START button
-    const startW = Math.min(panelW, isWide ? 380 : panelW);
-    const startX = cx - startW / 2;
-    roundRect(ctx, startX, startY, startW, startH, 16);
-    ctx.fillStyle = '#F7EBD5';
-    ctx.fill();
-    ctx.strokeStyle = '#D49B54';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    ctx.fillStyle = '#1B120C';
-    ctx.font = `800 ${isWide ? 26 : 24}px Georgia, serif`;
-    ctx.fillText(t.start, cx, startY + startH / 2 + 1);
-    this._addBtn('start', startX, startY, startW, startH);
-
-    // Bottom utility bar: LEADERBOARD & PRACTICE
-    const utilGap = 12;
-    const utilW = (startW - utilGap) / 2;
-    const leftX = startX;
-    const rightX = startX + utilW + utilGap;
-
-    for (const item of [
-      { id: 'leaderboard', label: t.leaderboard, x: leftX },
-      { id: 'practice', label: t.practice, x: rightX },
-    ]) {
-      roundRect(ctx, item.x, utilY, utilW, utilH, 12);
-      ctx.fillStyle = 'rgba(26, 19, 14, 0.86)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(244, 218, 178, 0.35)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = '#F7EFE2';
-      ctx.font = `700 ${isWide ? 14 : 13}px sans-serif`;
-      ctx.fillText(item.label, item.x + utilW / 2, utilY + utilH / 2 + 1, utilW - 12);
-      this._addBtn(item.id, item.x, utilY, utilW, utilH);
-    }
-
-    // Control hint
-    ctx.fillStyle = 'rgba(244, 224, 190, 0.58)';
-    ctx.font = `600 ${isWide ? 12 : 11}px sans-serif`;
-    ctx.fillText(isWide ? t.dragHintDesktop : t.dragHintMobile, cx, hintY, W - 24);
-  }
-
-  _renderPlaying(ctx, sim, t, W, H) {
-    const isNarrow = W < 520;
-    const pad = isNarrow ? 12 : 20;
-    const pct = sim.remainingPct;
-    const pctColor = pct < 18 ? '#FF5247' : pct < 35 ? '#FFB347' : '#FFF8EC';
-
-    // Top-left Tofu % pill
-    const pillW = isNarrow ? 140 : 180;
-    const pillH = isNarrow ? 64 : 74;
-    roundRect(ctx, pad, pad, pillW, pillH, 12);
-    ctx.fillStyle = 'rgba(14, 10, 7, 0.62)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(244, 218, 178, 0.22)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
+    // Top-left: Large stacked vertical serif 斬撃 / 豆腐
+    const padL = isDesktop ? 38 : 22;
+    const padT = isDesktop ? 36 : 26;
+    const titleSize = isDesktop ? Math.min(76, Math.round(H * 0.105)) : Math.min(58, Math.round(W * 0.145));
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = 'rgba(244, 224, 190, 0.78)';
-    ctx.font = `700 ${isNarrow ? 11 : 13}px sans-serif`;
-    ctx.fillText(t.tofuLeft, pad + 12, pad + 8);
+    ctx.fillStyle = '#F5F2EC';
+    ctx.font = `700 ${titleSize}px ${FONT_SERIF}`;
+    drawTextShadow(ctx, '斬撃', padL, padT);
+    drawTextShadow(ctx, '豆腐', padL, padT + titleSize * 1.04);
 
-    ctx.fillStyle = pctColor;
-    ctx.font = `800 ${isNarrow ? 30 : 38}px Georgia, serif`;
-    ctx.fillText(`${pct.toFixed(1)}%`, pad + 11, pad + (isNarrow ? 24 : 26));
-
-    if (sim.isPractice) {
-      const bw = isNarrow ? 112 : 134;
-      roundRect(ctx, pad, pad + pillH + 6, bw, 22, 6);
-      ctx.fillStyle = 'rgba(232, 168, 76, 0.24)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(232, 168, 76, 0.75)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      ctx.fillStyle = '#F6D365';
-      ctx.font = '700 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(t.practiceBadge, pad + bw / 2, pad + pillH + 17);
+    if (t.subtitle) {
+      ctx.fillStyle = 'rgba(234, 231, 223, 0.74)';
+      ctx.font = `600 ${isDesktop ? 13 : 11}px ${FONT_SANS}`;
+      drawTextShadow(ctx, t.subtitle, padL + 4, padT + titleSize * 2.15);
     }
 
-    // Top-right Mute button + XXX cm remaining pill
-    this._drawTopRightControls(ctx, sim, W, false);
-    const muteSpace = isNarrow ? 68 : 86;
-    const distW = isNarrow ? 132 : 168;
-    const distX = W - muteSpace - distW;
+    const modes = ['normal', 'hard', 'extreme'];
+    const curMode = t.modes[sim.difficulty] || t.modes.normal;
+    const curRec = sim.savedState.modes[sim.difficulty] || { bestCm: 0, bestPct: 0, cleared: false };
+    const pbLine = curRec.cleared
+      ? `${t.cleared}  ·  ${curRec.bestPct.toFixed(1)}%`
+      : `${t.best}  ${curRec.bestCm} cm`;
 
-    roundRect(ctx, distX, pad, distW, pillH, 12);
-    ctx.fillStyle = 'rgba(14, 10, 7, 0.62)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(244, 218, 178, 0.22)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
+    if (isDesktop) {
+      // 16:9 DESKTOP: Sleek right-side column (~300px wide) — center board, tofu & chef 100% unobstructed!
+      const colW = Math.min(300, Math.max(250, Math.round(W * 0.25)));
+      const colX = W - colW - 34;
+
+      // Subtle right-edge gradient scrim only behind column
+      const sideG = ctx.createLinearGradient(colX - 50, 0, W, 0);
+      sideG.addColorStop(0, 'rgba(12, 11, 10, 0)');
+      sideG.addColorStop(0.35, 'rgba(12, 11, 10, 0.45)');
+      sideG.addColorStop(1, 'rgba(12, 11, 10, 0.68)');
+      ctx.fillStyle = sideG;
+      ctx.fillRect(colX - 50, 0, colW + 84, H);
+
+      const colH = 310;
+      const topY = Math.max(78, Math.round((H - colH) * 0.54));
+
+      // 3 Mode Tabs across top of right column
+      const tabGap = 6;
+      const tabW = (colW - tabGap * 2) / 3;
+      const tabH = 54;
+      for (let i = 0; i < modes.length; i += 1) {
+        const m = modes[i];
+        const active = sim.difficulty === m;
+        const tx = colX + i * (tabW + tabGap);
+        ctx.fillStyle = active ? '#EAE7DF' : 'rgba(18, 16, 14, 0.52)';
+        ctx.fillRect(tx, topY, tabW, tabH);
+        ctx.strokeStyle = active ? '#EAE7DF' : 'rgba(234, 231, 223, 0.36)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tx, topY, tabW, tabH);
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = active ? '#181614' : '#EAE7DF';
+        ctx.font = `700 15px ${FONT_SERIF}`;
+        ctx.fillText(t.modes[m].name, tx + tabW / 2, topY + 20, tabW - 8);
+
+        ctx.fillStyle = active ? 'rgba(24, 22, 20, 0.68)' : 'rgba(234, 231, 223, 0.62)';
+        ctx.font = `600 10px ${FONT_SANS}`;
+        ctx.fillText(t.modes[m].diff, tx + tabW / 2, topY + 39, tabW - 8);
+
+        this._addBtn('mode', tx, topY, tabW, tabH, m);
+      }
+
+      // 2-line tagline + PB
+      const descY = topY + tabH + 22;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = 'rgba(245, 242, 236, 0.90)';
+      ctx.font = `500 13px ${FONT_SANS}`;
+      drawTextShadow(ctx, curMode.line1, colX, descY, colW);
+      drawTextShadow(ctx, curMode.line2, colX, descY + 20, colW);
+
+      ctx.fillStyle = 'rgba(234, 231, 223, 0.66)';
+      ctx.font = `600 12px ${FONT_SANS}`;
+      drawTextShadow(ctx, pbLine, colX, descY + 48, colW);
+
+      // Flat off-white #EAE7DF START button
+      const startY = descY + 82;
+      const startH = 52;
+      ctx.fillStyle = '#EAE7DF';
+      ctx.fillRect(colX, startY, colW, startH);
+      ctx.fillStyle = '#181614';
+      ctx.font = `700 20px ${FONT_SERIF}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(t.start, colX + colW / 2, startY + startH / 2 + 1);
+      this._addBtn('start', colX, startY, colW, startH);
+
+      // Bottom text links: LEADERBOARD | PRACTICE
+      const linkY = startY + startH + 18;
+      const linkH = 34;
+      const halfW = colW / 2;
+      ctx.font = `600 13px ${FONT_SANS}`;
+      ctx.fillStyle = 'rgba(234, 231, 223, 0.82)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      drawTextShadow(ctx, t.leaderboard, colX + halfW * 0.5, linkY + linkH / 2, halfW - 8);
+      drawTextShadow(ctx, t.practice, colX + halfW * 1.5, linkY + linkH / 2, halfW - 8);
+
+      // Subtle vertical divider
+      ctx.fillStyle = 'rgba(234, 231, 223, 0.30)';
+      ctx.fillRect(colX + halfW, linkY + 9, 1, 16);
+
+      this._addBtn('leaderboard', colX, linkY, halfW, linkH);
+      this._addBtn('practice', colX + halfW, linkY, halfW, linkH);
+    } else {
+      // 9:16 MOBILE: Clean translucent bottom stack keeping hero tofu clearly visible above!
+      const padX = 20;
+      const panelW = W - padX * 2;
+
+      const botG = ctx.createLinearGradient(0, H - 300, 0, H);
+      botG.addColorStop(0, 'rgba(12, 11, 10, 0)');
+      botG.addColorStop(0.35, 'rgba(12, 11, 10, 0.52)');
+      botG.addColorStop(1, 'rgba(10, 9, 8, 0.82)');
+      ctx.fillStyle = botG;
+      ctx.fillRect(0, H - 300, W, 300);
+
+      const linkH = 34;
+      const linkY = H - 16 - linkH;
+      const startH = 50;
+      const startY = linkY - 12 - startH;
+      const descH = 42;
+      const descY = startY - 10 - descH;
+      const tabH = 52;
+      const tabY = descY - 12 - tabH;
+
+      // 3 mode cards (active solid off-white #EAE7DF, inactive dark translucent with 1px light border)
+      const tabGap = 8;
+      const tabW = (panelW - tabGap * 2) / 3;
+      for (let i = 0; i < modes.length; i += 1) {
+        const m = modes[i];
+        const active = sim.difficulty === m;
+        const tx = padX + i * (tabW + tabGap);
+        ctx.fillStyle = active ? '#EAE7DF' : 'rgba(18, 16, 14, 0.54)';
+        ctx.fillRect(tx, tabY, tabW, tabH);
+        ctx.strokeStyle = active ? '#EAE7DF' : 'rgba(234, 231, 223, 0.36)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tx, tabY, tabW, tabH);
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = active ? '#181614' : '#EAE7DF';
+        ctx.font = `700 14px ${FONT_SERIF}`;
+        ctx.fillText(t.modes[m].name, tx + tabW / 2, tabY + 19, tabW - 8);
+
+        ctx.fillStyle = active ? 'rgba(24, 22, 20, 0.68)' : 'rgba(234, 231, 223, 0.62)';
+        ctx.font = `600 10px ${FONT_SANS}`;
+        ctx.fillText(t.modes[m].diff, tx + tabW / 2, tabY + 37, tabW - 8);
+
+        this._addBtn('mode', tx, tabY, tabW, tabH, m);
+      }
+
+      // 2-line tagline + PB
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = 'rgba(245, 242, 236, 0.90)';
+      ctx.font = `500 12px ${FONT_SANS}`;
+      drawTextShadow(ctx, `${curMode.line2}`, W / 2, descY + 2, panelW);
+      ctx.fillStyle = 'rgba(234, 231, 223, 0.68)';
+      ctx.font = `600 11px ${FONT_SANS}`;
+      drawTextShadow(ctx, pbLine, W / 2, descY + 22, panelW);
+
+      // Flat off-white #EAE7DF START button
+      ctx.fillStyle = '#EAE7DF';
+      ctx.fillRect(padX, startY, panelW, startH);
+      ctx.fillStyle = '#181614';
+      ctx.font = `700 19px ${FONT_SERIF}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(t.start, W / 2, startY + startH / 2 + 1);
+      this._addBtn('start', padX, startY, panelW, startH);
+
+      // Bottom text links
+      const halfW = panelW / 2;
+      ctx.font = `600 13px ${FONT_SANS}`;
+      ctx.fillStyle = 'rgba(234, 231, 223, 0.85)';
+      drawTextShadow(ctx, t.leaderboard, padX + halfW * 0.5, linkY + linkH / 2, halfW - 8);
+      drawTextShadow(ctx, t.practice, padX + halfW * 1.5, linkY + linkH / 2, halfW - 8);
+      ctx.fillStyle = 'rgba(234, 231, 223, 0.30)';
+      ctx.fillRect(padX + halfW, linkY + 9, 1, 16);
+
+      this._addBtn('leaderboard', padX, linkY, halfW, linkH);
+      this._addBtn('practice', padX + halfW, linkY, halfW, linkH);
+    }
+  }
+
+  _renderPlaying(ctx, sim, t, W, H) {
+    // ZERO DARK BOXES/CARDS — pure Zangeki Tofu minimalist HUD!
+    const isNarrow = W < 520;
+    const padX = isNarrow ? 16 : 28;
+    const padY = isNarrow ? 14 : 18;
+
+    // Top-left: Large crisp condensed sans-serif 100.0% (flashes #FF4D3A for 0.35s when sliced!)
+    const pct = sim.remainingPct;
+    const pctColor = sim.sliceAlertTimer > 0
+      ? '#FF4D3A'
+      : pct < 18
+        ? '#FF6B5A'
+        : '#FFFFFF';
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = pctColor;
+    ctx.font = `700 ${isNarrow ? 38 : 48}px ${FONT_COND}`;
+    drawTextShadow(ctx, `${pct.toFixed(1)}%`, padX, padY);
+
+    if (sim.isPractice) {
+      ctx.fillStyle = 'rgba(234, 231, 223, 0.72)';
+      ctx.font = `600 11px ${FONT_SANS}`;
+      drawTextShadow(ctx, t.practiceBadge, padX + 2, padY + (isNarrow ? 42 : 52));
+    }
+
+    // Top-right: Minimalist mute icon above "还有 XXX cm" / "XXX cm left"
+    const muteW = 32;
+    const muteH = 26;
+    const muteX = W - padX - muteW;
+    const muteY = padY - 2;
+    drawMuteIcon(ctx, muteX + muteW / 2, muteY + muteH / 2, sim.muted, 16);
+    this._addBtn('mute', muteX, muteY, muteW, muteH);
 
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = 'rgba(244, 224, 190, 0.78)';
-    ctx.font = `700 ${isNarrow ? 11 : 13}px sans-serif`;
-    ctx.fillText(t.remaining, distX + distW - 12, pad + 8);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `600 ${isNarrow ? 16 : 19}px ${FONT_SANS}`;
+    drawTextShadow(ctx, t.cmLeft(Math.ceil(sim.distanceRemaining)), W - padX, padY + 26);
 
-    ctx.fillStyle = '#FFF8EC';
-    ctx.font = `800 ${isNarrow ? 26 : 34}px Georgia, serif`;
-    ctx.fillText(`${Math.ceil(sim.distanceRemaining)} cm`, distX + distW - 12, pad + (isNarrow ? 26 : 28));
+    // Full-width ultra-thin 2px white progress line right below the numbers, with 5 upward tick marks!
+    const lineY = padY + (isNarrow ? 54 : 60);
+    const lineW = W - padX * 2;
+    const fillRatio = Math.max(0, Math.min(1, sim.distanceTraveled / 300));
 
-    // Centered 6-segment progress bar (fits between pills on wide, below pills on mobile)
-    const barW = Math.min(W - pad * 2, isNarrow ? W - pad * 2 : 520);
-    const barX = (W - barW) / 2;
-    const barY = isNarrow ? pad + pillH + (sim.isPractice ? 36 : 12) : pad + 28;
-    const barH = 9;
-    const segGap = 5;
-    const segW = (barW - segGap * 5) / 6;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.fillRect(padX, lineY, lineW, 2);
 
-    for (let i = 0; i < 6; i += 1) {
-      const sx = barX + i * (segW + segGap);
-      const segMin = i * 50;
-      const fillRatio = Math.max(0, Math.min(1, (sim.distanceTraveled - segMin) / 50));
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(padX, lineY, lineW * fillRatio, 2);
 
-      roundRect(ctx, sx, barY, segW, barH, 4);
-      ctx.fillStyle = 'rgba(255, 240, 215, 0.20)';
-      ctx.fill();
-
-      if (fillRatio > 0) {
-        roundRect(ctx, sx, barY, Math.max(4, segW * fillRatio), barH, 4);
-        ctx.fillStyle = i === 5 ? '#FF5247' : '#F4C97E';
-        ctx.fill();
-      }
+    // 5 upward tick marks dividing the 6 x 50cm segments
+    for (let i = 1; i <= 5; i += 1) {
+      const tx = padX + (lineW * i) / 6;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.fillRect(tx - 0.5, lineY - 6, 1.5, 6);
     }
 
-    // Center-top dramatic Phase Callout Banner
+    // Upper-center plain floating white phase callout text (ZERO background box, soft shadow only!)
     if (sim.phaseBanner) {
       const b = sim.phaseBanner;
-      const alpha = Math.min(1, b.timer * 1.8, (b.maxTimer - b.timer) * 4.5 + 0.15);
-      const bw = Math.min(W - 36, 480);
-      const bh = isNarrow ? 66 : 74;
-      const bx = (W - bw) / 2;
-      const by = isNarrow ? barY + 24 : pad + pillH + 14;
-
+      const alpha = Math.min(1, b.timer * 1.6, (b.maxTimer - b.timer) * 4.0 + 0.12);
+      const msg = sim.language === 'zh' ? b.zhText : sim.language === 'ja' ? b.jaText : b.enText;
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-      roundRect(ctx, bx, by, bw, bh, 12);
-      ctx.fillStyle = b.phaseIdx === 5 ? 'rgba(130, 18, 14, 0.88)' : 'rgba(20, 14, 10, 0.86)';
-      ctx.fill();
-      ctx.strokeStyle = b.phaseIdx === 5 ? '#FF7557' : 'rgba(244, 201, 126, 0.55)';
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-
       ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#F6D365';
-      ctx.font = `700 ${isNarrow ? 13 : 15}px sans-serif`;
-      ctx.fillText(sim.language === 'zh' ? b.zhTitle : b.enTitle, W / 2, by + bh * 0.32, bw - 24);
-
-      ctx.fillStyle = '#FFF9F0';
-      ctx.font = `800 ${isNarrow ? 16 : 19}px Georgia, serif`;
-      ctx.fillText(sim.language === 'zh' ? b.zhSub : b.enSub, W / 2, by + bh * 0.70, bw - 24);
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `600 ${isNarrow ? 18 : 24}px ${FONT_SERIF}`;
+      drawTextShadow(ctx, msg, W / 2, lineY + 26, W - 40);
       ctx.restore();
     }
 
-    // Floating GRAZE! bonus callout
+    // Subtle floating GRAZE text
     if (sim.grazeBannerTimer > 0) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, sim.grazeBannerTimer * 2);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#FFE07D';
-      ctx.font = `800 ${isNarrow ? 22 : 26}px Georgia, serif`;
-      ctx.fillText(t.graze, W / 2, H * 0.30 - (0.85 - sim.grazeBannerTimer) * 36);
+      ctx.fillStyle = '#FFE4A0';
+      ctx.font = `700 ${isNarrow ? 16 : 20}px ${FONT_COND}`;
+      drawTextShadow(ctx, t.graze, W / 2, H * 0.30 - (0.8 - sim.grazeBannerTimer) * 28);
       ctx.restore();
     }
   }
@@ -487,329 +596,268 @@ export class TofuHUD {
     const isVictory = sim.state === 'victory';
     const isWide = W >= H * 1.1;
     const cx = W / 2;
-    const panelW = Math.min(W - 32, isWide ? 560 : 440);
+    const panelW = Math.min(W - 36, isWide ? 420 : 340);
 
-    const topGradH = Math.min(H * 0.28, 200);
-    const topG = ctx.createLinearGradient(0, 0, 0, topGradH);
-    topG.addColorStop(0, 'rgba(12, 8, 5, 0.88)');
-    topG.addColorStop(1, 'rgba(12, 8, 5, 0)');
-    ctx.fillStyle = topG;
-    ctx.fillRect(0, 0, W, topGradH);
-
-    const botGradH = Math.min(H * 0.56, isWide ? 360 : 460);
-    const botG = ctx.createLinearGradient(0, H - botGradH, 0, H);
-    botG.addColorStop(0, 'rgba(12, 8, 5, 0)');
-    botG.addColorStop(0.32, 'rgba(12, 8, 5, 0.86)');
-    botG.addColorStop(1, 'rgba(10, 6, 4, 0.96)');
+    // Soft bottom vignette for crisp minimal text legibility over live 3D Miso Soup / KO scene
+    const botG = ctx.createLinearGradient(0, H * 0.45, 0, H);
+    botG.addColorStop(0, 'rgba(10, 9, 8, 0)');
+    botG.addColorStop(0.5, 'rgba(10, 9, 8, 0.58)');
+    botG.addColorStop(1, 'rgba(10, 9, 8, 0.88)');
     ctx.fillStyle = botG;
-    ctx.fillRect(0, H - botGradH, W, botGradH);
+    ctx.fillRect(0, H * 0.45, W, H * 0.55);
 
-    this._drawTopRightControls(ctx, sim, W, true);
+    this._drawMinimalTopRight(ctx, sim, t, W, true);
 
-    // Headline
-    const headY = isWide ? 68 : 96;
+    // Top editorial headline
+    const headY = isWide ? 56 : 74;
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = isVictory ? '#F6D365' : '#FF7A59';
-    ctx.font = `800 ${isWide ? 38 : 30}px Georgia, serif`;
-    ctx.fillText(isVictory ? t.victoryTitle : t.defeatTitle, cx, headY, W - 40);
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#F5F2EC';
+    ctx.font = `600 ${isWide ? 26 : 20}px ${FONT_SERIF}`;
+    drawTextShadow(ctx, isVictory ? t.victoryTitle : t.defeatTitle, cx, headY, W - 40);
 
-    ctx.fillStyle = 'rgba(247, 239, 226, 0.86)';
-    ctx.font = `600 ${isWide ? 16 : 14}px sans-serif`;
-    ctx.fillText(isVictory ? t.victorySub : t.defeatSub, cx, headY + 36, W - 40);
+    // Huge distance / remaining readout
+    const bigText = isVictory
+      ? `${sim.remainingPct.toFixed(1)}%`
+      : `${Math.round(sim.distanceTraveled)} cm`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `700 ${isWide ? 62 : 52}px ${FONT_COND}`;
+    drawTextShadow(ctx, bigText, cx, headY + (isWide ? 38 : 34));
+
+    const subLine = isVictory
+      ? `${t.score} ${Math.round(sim.score)}`
+      : `${t.fromChef(Math.ceil(sim.distanceRemaining))}  ·  ${t.score} ${Math.round(sim.score)}`;
+    ctx.fillStyle = 'rgba(234, 231, 223, 0.80)';
+    ctx.font = `500 ${isWide ? 14 : 13}px ${FONT_SANS}`;
+    drawTextShadow(ctx, subLine, cx, headY + (isWide ? 106 : 92), W - 40);
 
     // Bottom stack anchored cleanly from bottom edge
     const showRevive = sim.canRevive();
     const showDouble = sim.canDoubleScore();
-    const rowH = isWide ? 44 : 48;
-    const rowY = H - 22 - rowH;
-    const playH = isWide ? 52 : 58;
-    const playY = rowY - 12 - playH;
 
+    const rowH = 34;
+    const rowY = H - 18 - rowH;
+    const playH = 50;
+    const playY = rowY - 14 - playH;
     let nextTopY = playY;
 
-    // Opt-in Rewarded Ad buttons (only shown on Poki / CrazyGames / Yandex!)
+    // Clean opt-in Rewarded Ad buttons (Poki / CrazyGames / Yandex only; hidden on itch / standalone)
     if (showRevive || showDouble) {
-      const adH = isWide ? 46 : 50;
+      const adH = 42;
       const adY = nextTopY - 10 - adH;
       nextTopY = adY;
 
       if (showRevive && showDouble) {
-        const adGap = 10;
-        const adW = (panelW - adGap) / 2;
+        const gap = 10;
+        const adW = (panelW - gap) / 2;
         const x1 = cx - panelW / 2;
-        const x2 = x1 + adW + adGap;
+        const x2 = x1 + adW + gap;
 
-        // REVIVE (50% TOFU)
-        roundRect(ctx, x1, adY, adW, adH, 12);
-        ctx.fillStyle = '#2E8B57';
-        ctx.fill();
-        ctx.strokeStyle = '#7CE8A8';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = `800 ${isWide ? 15 : 13}px sans-serif`;
-        ctx.fillText(t.reviveAd, x1 + adW / 2, adY + adH / 2 + 1, adW - 14);
+        ctx.fillStyle = 'rgba(24, 22, 20, 0.72)';
+        ctx.fillRect(x1, adY, adW, adH);
+        ctx.strokeStyle = 'rgba(130, 224, 170, 0.85)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x1, adY, adW, adH);
+        ctx.fillStyle = '#A8F0C4';
+        ctx.font = `700 13px ${FONT_SANS}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(t.reviveAd, x1 + adW / 2, adY + adH / 2, adW - 10);
         this._addBtn('revive_ad', x1, adY, adW, adH);
 
-        // 2x SCORE BONUS
-        roundRect(ctx, x2, adY, adW, adH, 12);
-        ctx.fillStyle = '#B86B14';
-        ctx.fill();
-        ctx.strokeStyle = '#FFD479';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = `800 ${isWide ? 15 : 13}px sans-serif`;
-        ctx.fillText(t.doubleScoreAd, x2 + adW / 2, adY + adH / 2 + 1, adW - 14);
+        ctx.fillStyle = 'rgba(24, 22, 20, 0.72)';
+        ctx.fillRect(x2, adY, adW, adH);
+        ctx.strokeStyle = 'rgba(244, 205, 126, 0.85)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x2, adY, adW, adH);
+        ctx.fillStyle = '#F6D992';
+        ctx.fillText(t.doubleScoreAd, x2 + adW / 2, adY + adH / 2, adW - 10);
         this._addBtn('double_score_ad', x2, adY, adW, adH);
-      } else if (showRevive) {
-        const adW = Math.min(panelW, 380);
-        const adX = cx - adW / 2;
-        roundRect(ctx, adX, adY, adW, adH, 12);
-        ctx.fillStyle = '#2E8B57';
-        ctx.fill();
-        ctx.strokeStyle = '#7CE8A8';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = `800 ${isWide ? 17 : 15}px sans-serif`;
-        ctx.fillText(t.reviveAd, cx, adY + adH / 2 + 1, adW - 16);
-        this._addBtn('revive_ad', adX, adY, adW, adH);
-      } else if (showDouble) {
-        const adW = Math.min(panelW, 380);
-        const adX = cx - adW / 2;
-        roundRect(ctx, adX, adY, adW, adH, 12);
-        ctx.fillStyle = '#B86B14';
-        ctx.fill();
-        ctx.strokeStyle = '#FFD479';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = `800 ${isWide ? 17 : 15}px sans-serif`;
-        ctx.fillText(t.doubleScoreAd, cx, adY + adH / 2 + 1, adW - 16);
-        this._addBtn('double_score_ad', adX, adY, adW, adH);
+      } else {
+        const isRev = showRevive;
+        const adX = cx - panelW / 2;
+        ctx.fillStyle = 'rgba(24, 22, 20, 0.72)';
+        ctx.fillRect(adX, adY, panelW, adH);
+        ctx.strokeStyle = isRev ? 'rgba(130, 224, 170, 0.85)' : 'rgba(244, 205, 126, 0.85)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(adX, adY, panelW, adH);
+        ctx.fillStyle = isRev ? '#A8F0C4' : '#F6D992';
+        ctx.font = `700 14px ${FONT_SANS}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(isRev ? t.reviveAd : t.doubleScoreAd, cx, adY + adH / 2, panelW - 16);
+        this._addBtn(isRev ? 'revive_ad' : 'double_score_ad', adX, adY, panelW, adH);
       }
     } else if (sim.doubleScoreClaimed) {
-      ctx.fillStyle = '#7CE8A8';
-      ctx.font = '700 14px sans-serif';
-      ctx.fillText(t.doubleClaimed, cx, nextTopY - 16);
-      nextTopY -= 26;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#A8F0C4';
+      ctx.font = `600 12px ${FONT_SANS}`;
+      drawTextShadow(ctx, t.doubleClaimed, cx, nextTopY - 14);
     }
 
-    // 4-Stat Strip above buttons
-    const stats = [
-      { label: t.distance, val: `${Math.round(sim.distanceTraveled)}cm` },
-      { label: t.tofuLeft, val: `${sim.remainingPct.toFixed(1)}%` },
-      { label: t.grazes, val: `${sim.grazeCount}` },
-      { label: t.score, val: `${Math.round(sim.score)}` },
-    ];
-    const statH = isWide ? 68 : 74;
-    const statY = nextTopY - 14 - statH;
-    const statGap = 8;
-    const statW = (panelW - statGap * 3) / 4;
-    const statX0 = cx - panelW / 2;
-
-    for (let i = 0; i < stats.length; i += 1) {
-      const x = statX0 + i * (statW + statGap);
-      roundRect(ctx, x, statY, statW, statH, 10);
-      ctx.fillStyle = 'rgba(26, 19, 14, 0.88)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(244, 218, 178, 0.32)';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-
-      ctx.fillStyle = 'rgba(235, 214, 185, 0.72)';
-      ctx.font = `700 ${isWide ? 11 : 10}px sans-serif`;
-      ctx.fillText(stats[i].label, x + statW / 2, statY + statH * 0.30, statW - 8);
-
-      ctx.fillStyle = '#FFF8EC';
-      ctx.font = `800 ${isWide ? 19 : 16}px Georgia, serif`;
-      ctx.fillText(stats[i].val, x + statW / 2, statY + statH * 0.68, statW - 8);
-    }
-
-    // Primary PLAY AGAIN button
-    const playW = Math.min(panelW, 380);
-    const playX = cx - playW / 2;
-    roundRect(ctx, playX, playY, playW, playH, 14);
-    ctx.fillStyle = '#F7EBD5';
-    ctx.fill();
-    ctx.strokeStyle = '#D49B54';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    ctx.fillStyle = '#1B120C';
-    ctx.font = `800 ${isWide ? 24 : 22}px Georgia, serif`;
+    // Flat off-white #EAE7DF PLAY AGAIN button
+    const playX = cx - panelW / 2;
+    ctx.fillStyle = '#EAE7DF';
+    ctx.fillRect(playX, playY, panelW, playH);
+    ctx.fillStyle = '#181614';
+    ctx.font = `700 19px ${FONT_SERIF}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     ctx.fillText(t.playAgain, cx, playY + playH / 2 + 1);
-    this._addBtn('play_again', playX, playY, playW, playH);
+    this._addBtn('play_again', playX, playY, panelW, playH);
 
-    // Secondary 3-button row: SAVE CARD, LEADERBOARD, HOME
-    const rg = 10;
-    const rw = (panelW - rg * 2) / 3;
+    // Clean bottom text links: SAVE CARD | LEADERBOARD | TITLE
+    const thirdW = panelW / 3;
     const rx0 = cx - panelW / 2;
     const rowItems = [
       { id: 'share', label: t.shareCard },
       { id: 'leaderboard', label: t.leaderboard },
       { id: 'home', label: t.home },
     ];
+    ctx.font = `600 12px ${FONT_SANS}`;
+    ctx.fillStyle = 'rgba(234, 231, 223, 0.82)';
     for (let i = 0; i < rowItems.length; i += 1) {
-      const x = rx0 + i * (rw + rg);
-      roundRect(ctx, x, rowY, rw, rowH, 10);
-      ctx.fillStyle = 'rgba(26, 19, 14, 0.88)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(244, 218, 178, 0.35)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = '#F7EFE2';
-      ctx.font = `700 ${isWide ? 13 : 12}px sans-serif`;
-      ctx.fillText(rowItems[i].label, x + rw / 2, rowY + rowH / 2 + 1, rw - 10);
-      this._addBtn(rowItems[i].id, x, rowY, rw, rowH);
+      const x = rx0 + i * thirdW;
+      drawTextShadow(ctx, rowItems[i].label, x + thirdW / 2, rowY + rowH / 2, thirdW - 8);
+      if (i > 0) {
+        ctx.fillStyle = 'rgba(234, 231, 223, 0.28)';
+        ctx.fillRect(x, rowY + 9, 1, 16);
+        ctx.fillStyle = 'rgba(234, 231, 223, 0.82)';
+      }
+      this._addBtn(rowItems[i].id, x, rowY, thirdW, rowH);
     }
   }
 
   _renderPracticeModal(ctx, sim, t, W, H) {
-    ctx.fillStyle = 'rgba(8, 5, 3, 0.80)';
+    ctx.fillStyle = 'rgba(10, 9, 8, 0.82)';
     ctx.fillRect(0, 0, W, H);
 
-    const mw = Math.min(W - 36, 520);
-    const mh = Math.min(H - 48, 520);
+    const mw = Math.min(W - 32, 460);
+    const mh = Math.min(H - 48, 480);
     const mx = (W - mw) / 2;
     const my = (H - mh) / 2;
 
-    roundRect(ctx, mx, my, mw, mh, 18);
-    ctx.fillStyle = '#1D140F';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(244, 201, 126, 0.55)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.fillStyle = '#161412';
+    ctx.fillRect(mx, my, mw, mh);
+    ctx.strokeStyle = 'rgba(234, 231, 223, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(mx, my, mw, mh);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#F7EFE2';
-    ctx.font = '800 24px Georgia, serif';
-    ctx.fillText(t.practiceTitle, W / 2, my + 38, mw - 32);
+    ctx.fillStyle = '#F5F2EC';
+    ctx.font = `700 20px ${FONT_SERIF}`;
+    ctx.fillText(t.practiceTitle, W / 2, my + 34, mw - 32);
 
-    ctx.fillStyle = 'rgba(235, 214, 185, 0.75)';
-    ctx.font = '600 13px sans-serif';
-    ctx.fillText(t.practiceNote, W / 2, my + 68, mw - 32);
+    ctx.fillStyle = 'rgba(234, 231, 223, 0.65)';
+    ctx.font = `500 12px ${FONT_SANS}`;
+    ctx.fillText(t.practiceNote, W / 2, my + 60, mw - 32);
 
     const stages = [50, 100, 150, 200, 250];
-    const labelsEn = [
-      '50 cm · Rapid Blades',
-      '100 cm · Dual Knife Dice Cage',
-      '150 cm · Phantom Cuts',
-      '200 cm · Blade Storm',
-      '250 cm · Kitchen Breaker',
-    ];
-    const labelsZh = [
-      '50 cm · 疾速斩击',
-      '100 cm · 双刀切丁网格',
-      '150 cm · 隐形幻影斩',
-      '200 cm · 疾风乱斩',
-      '250 cm · 厨房粉碎奥义',
-    ];
+    const labels = sim.language === 'zh'
+      ? ['50 cm · 斩击变快了', '100 cm · 双刀与棋盘格斩击', '150 cm · 看不见的斩击', '200 cm · 还要更快', '250 cm · 连厨房一起切碎']
+      : sim.language === 'ja'
+        ? ['50 cm · 斬撃が速くなってきた', '100 cm · 二本包丁と賽の目斬撃', '150 cm · 見えない斬撃', '200 cm · もっと速く', '250 cm · 厨房ごと切り刻む']
+        : ['50 cm · Faster Slashes', '100 cm · Dual Knives & Dice Cage', '150 cm · Invisible Slashes', '200 cm · Even Faster', '250 cm · Kitchen Shredder'];
 
-    const listTop = my + 96;
-    const closeH = 44;
+    const listTop = my + 86;
+    const closeH = 42;
     const closeY = my + mh - closeH - 18;
     const availH = closeY - listTop - 14;
     const step = availH / stages.length;
-    const bh = Math.max(36, step - 10);
+    const bh = Math.max(34, step - 8);
 
     for (let i = 0; i < stages.length; i += 1) {
-      const bx = mx + 24;
+      const bx = mx + 22;
       const by = listTop + i * step;
-      const bw = mw - 48;
-      roundRect(ctx, bx, by, bw, bh, 10);
-      ctx.fillStyle = 'rgba(42, 30, 22, 0.95)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(244, 201, 126, 0.35)';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
+      const bw = mw - 44;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = 'rgba(234, 231, 223, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, bw, bh);
 
-      ctx.fillStyle = '#FFF6E8';
-      ctx.font = '700 17px Georgia, serif';
-      ctx.fillText(sim.language === 'zh' ? labelsZh[i] : labelsEn[i], W / 2, by + bh / 2 + 1, bw - 20);
+      ctx.fillStyle = '#F5F2EC';
+      ctx.font = `600 15px ${FONT_SERIF}`;
+      ctx.fillText(labels[i], W / 2, by + bh / 2 + 1, bw - 16);
       this._addBtn('practice_jump', bx, by, bw, bh, stages[i]);
     }
 
-    const cw = 180;
+    const cw = 160;
     const cx = (W - cw) / 2;
-    roundRect(ctx, cx, closeY, cw, closeH, 12);
-    ctx.fillStyle = '#F7EBD5';
-    ctx.fill();
-    ctx.fillStyle = '#1C130E';
-    ctx.font = '800 16px sans-serif';
+    ctx.fillStyle = '#EAE7DF';
+    ctx.fillRect(cx, closeY, cw, closeH);
+    ctx.fillStyle = '#181614';
+    ctx.font = `700 14px ${FONT_SANS}`;
     ctx.fillText(t.close, W / 2, closeY + closeH / 2 + 1);
     this._addBtn('close_modal', cx, closeY, cw, closeH);
   }
 
   _renderLeaderboardModal(ctx, sim, t, W, H) {
-    ctx.fillStyle = 'rgba(8, 5, 3, 0.80)';
+    ctx.fillStyle = 'rgba(10, 9, 8, 0.82)';
     ctx.fillRect(0, 0, W, H);
 
-    const mw = Math.min(W - 36, 520);
-    const mh = Math.min(H - 48, 560);
+    const mw = Math.min(W - 32, 460);
+    const mh = Math.min(H - 48, 520);
     const mx = (W - mw) / 2;
     const my = (H - mh) / 2;
 
-    roundRect(ctx, mx, my, mw, mh, 18);
-    ctx.fillStyle = '#1D140F';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(244, 201, 126, 0.55)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.fillStyle = '#161412';
+    ctx.fillRect(mx, my, mw, mh);
+    ctx.strokeStyle = 'rgba(234, 231, 223, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(mx, my, mw, mh);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#F7EFE2';
-    ctx.font = '800 24px Georgia, serif';
-    ctx.fillText(t.leaderboardTitle, W / 2, my + 38, mw - 32);
+    ctx.fillStyle = '#F5F2EC';
+    ctx.font = `700 20px ${FONT_SERIF}`;
+    ctx.fillText(t.leaderboardTitle, W / 2, my + 34, mw - 32);
 
-    const closeH = 44;
+    const closeH = 42;
     const closeY = my + mh - closeH - 18;
     const entries = sim.leaderboardEntries || [];
 
     if (sim.leaderboardLoading && entries.length === 0) {
-      ctx.fillStyle = 'rgba(235, 214, 185, 0.75)';
-      ctx.font = '600 17px sans-serif';
+      ctx.fillStyle = 'rgba(234, 231, 223, 0.70)';
+      ctx.font = `500 15px ${FONT_SANS}`;
       ctx.fillText(t.loading, W / 2, my + mh * 0.45);
     } else {
       const show = entries.slice(0, 8);
-      const listTop = my + 74;
+      const listTop = my + 68;
       const availH = closeY - listTop - 12;
-      const step = Math.min(52, availH / Math.max(1, show.length));
-      const rh = Math.max(32, step - 8);
+      const step = Math.min(48, availH / Math.max(1, show.length));
+      const rh = Math.max(30, step - 6);
 
       for (let i = 0; i < show.length; i += 1) {
         const e = show[i];
         const ry = listTop + i * step;
-        roundRect(ctx, mx + 22, ry, mw - 44, rh, 10);
-        ctx.fillStyle = e.username === 'YOU' ? 'rgba(212, 155, 84, 0.25)' : 'rgba(38, 27, 20, 0.9)';
-        ctx.fill();
+        ctx.fillStyle = e.username === 'YOU' ? 'rgba(234, 231, 223, 0.14)' : 'rgba(255, 255, 255, 0.04)';
+        ctx.fillRect(mx + 20, ry, mw - 40, rh);
 
         ctx.textAlign = 'left';
-        ctx.fillStyle = i < 3 ? '#F6D365' : '#E8D6BE';
-        ctx.font = '800 17px Georgia, serif';
-        ctx.fillText(`#${e.rank || i + 1}`, mx + 36, ry + rh / 2 + 1);
+        ctx.fillStyle = i < 3 ? '#EAE7DF' : 'rgba(234, 231, 223, 0.65)';
+        ctx.font = `700 15px ${FONT_COND}`;
+        ctx.fillText(`#${e.rank || i + 1}`, mx + 32, ry + rh / 2 + 1);
 
-        ctx.fillStyle = '#FFF8EC';
-        ctx.font = '700 16px sans-serif';
-        ctx.fillText(String(e.username || 'PLAYER').slice(0, 14), mx + 88, ry + rh / 2 + 1);
+        ctx.fillStyle = '#F5F2EC';
+        ctx.font = `600 14px ${FONT_SANS}`;
+        ctx.fillText(String(e.username || 'PLAYER').slice(0, 14), mx + 78, ry + rh / 2 + 1);
 
         ctx.textAlign = 'right';
-        ctx.fillStyle = '#F4C97E';
-        ctx.font = '800 17px Georgia, serif';
-        ctx.fillText(`${Math.round(Number(e.score) || 0)}`, mx + mw - 36, ry + rh / 2 + 1);
+        ctx.fillStyle = '#EAE7DF';
+        ctx.font = `700 15px ${FONT_COND}`;
+        ctx.fillText(`${Math.round(e.score || 0)}`, mx + mw - 32, ry + rh / 2 + 1);
       }
     }
 
-    const cw = 180;
+    const cw = 160;
     const cx = (W - cw) / 2;
-    roundRect(ctx, cx, closeY, cw, closeH, 12);
-    ctx.fillStyle = '#F7EBD5';
-    ctx.fill();
-    ctx.fillStyle = '#1C130E';
-    ctx.font = '800 16px sans-serif';
+    ctx.fillStyle = '#EAE7DF';
+    ctx.fillRect(cx, closeY, cw, closeH);
+    ctx.fillStyle = '#181614';
+    ctx.font = `700 14px ${FONT_SANS}`;
     ctx.textAlign = 'center';
     ctx.fillText(t.close, W / 2, closeY + closeH / 2 + 1);
     this._addBtn('close_modal', cx, closeY, cw, closeH);

@@ -1,21 +1,17 @@
 /**
- * Tofu Slasher 3D — Moody 3D Japanese Izakaya / Omakase Kitchen WebGL 1.0 Renderer
- * Zero external dependencies: procedural POT Canvas 2D textures, lit + additive shaders
- * with Metal/ANGLE NaN guards, dynamic sliced 3D tofu mesh, tumbling severed chunks,
- * animated 3D Chef (mode-specific outfits & 1/2/3 blades), telegraph beams,
- * 3D wireframe checkerboard dicing cage, live 3D Steaming Miso Soup defeat scene,
- * Slow-Mo Tofu Headbutt KO victory scene, and 100% WebGL resource cleanup.
+ * Tofu Slasher 3D — Faithful 1:1 Zangeki Tofu (斬撃豆腐) WebGL 1.0 Renderer
+ * Zero external dependencies: procedural POT Canvas 2D textures, lit shader with
+ * Metal/ANGLE safeNorm3 & pow() NaN guards, real fixed 3D world kitchen (Z = +2 -> -20.8)
+ * with genuine forward parallax as tofuZ advances 0 -> -16.5, exact 3 Chef variants
+ * (Normal Chef / Hard Iaido / Extreme 3-Blade), hair-thin white telegraph + coral board laser
+ * streak, incoming 3D 4x4 checkerboard wireframe cage, Phase 6 kitchen wall fracture shards,
+ * wet tofu-water stains, defeat dice shatter -> dark-red & black lacquer Miso Soup bowl,
+ * and 100% WebGL resource cleanup.
  */
 
-import { BOARD_HALF_W, TOTAL_DISTANCE_CM } from './sim.js';
+import { BOARD_HALF_W, CHEF_WORLD_Z, WALL_WORLD_Z } from './sim.js';
 
 // --- Minimal Mat4 helpers (column-major Float32Array) ---
-function mat4Identity() {
-  const m = new Float32Array(16);
-  m[0] = 1; m[5] = 1; m[10] = 1; m[15] = 1;
-  return m;
-}
-
 function mat4Mul(a, b) {
   const out = new Float32Array(16);
   for (let c = 0; c < 4; c += 1) {
@@ -47,13 +43,13 @@ function mat4LookAt(eye, target, up) {
   let zx = eye[0] - target[0];
   let zy = eye[1] - target[1];
   let zz = eye[2] - target[2];
-  let zl = Math.hypot(zx, zy, zz) || 1;
+  const zl = Math.hypot(zx, zy, zz) || 1;
   zx /= zl; zy /= zl; zz /= zl;
 
   let xx = up[1] * zz - up[2] * zy;
   let xy = up[2] * zx - up[0] * zz;
   let xz = up[0] * zy - up[1] * zx;
-  let xl = Math.hypot(xx, xy, xz) || 1;
+  const xl = Math.hypot(xx, xy, xz) || 1;
   xx /= xl; xy /= xl; xz /= xl;
 
   const yx = zy * xz - zz * xy;
@@ -73,7 +69,6 @@ function mat4TRS(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
   const cy = Math.cos(ry); const syr = Math.sin(ry);
   const cz = Math.cos(rz); const szr = Math.sin(rz);
 
-  // R = Ry * Rx * Rz
   const r00 = cy * cz + syr * sxr * szr;
   const r01 = cz * syr * sxr - cy * szr;
   const r02 = cx * syr;
@@ -97,17 +92,11 @@ function mat4TRS(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
 // --- Unit Geometry Builders (9 floats per vertex: px,py,pz, nx,ny,nz, u,v, cutFlag) ---
 function createUnitBoxMesh() {
   const faces = [
-    // +Z
     { n: [0, 0, 1], v: [[-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, 0.5, 0.5]] },
-    // -Z
     { n: [0, 0, -1], v: [[0.5, -0.5, -0.5], [-0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [0.5, 0.5, -0.5]] },
-    // +X
     { n: [1, 0, 0], v: [[0.5, -0.5, 0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [0.5, 0.5, 0.5]] },
-    // -X
     { n: [-1, 0, 0], v: [[-0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [-0.5, 0.5, -0.5]] },
-    // +Y
     { n: [0, 1, 0], v: [[-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, -0.5], [-0.5, 0.5, -0.5]] },
-    // -Y
     { n: [0, -1, 0], v: [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, 0.5]] },
   ];
   const uvs = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -140,7 +129,6 @@ function createCylinderMesh(segments = 16) {
     const c1 = Math.cos(a1); const s1 = Math.sin(a1);
     const u0 = i / segments; const u1 = (i + 1) / segments;
 
-    // Side quad
     pushV(c0 * 0.5, -0.5, s0 * 0.5, c0, 0, s0, u0, 0);
     pushV(c1 * 0.5, -0.5, s1 * 0.5, c1, 0, s1, u1, 0);
     pushV(c1 * 0.5, 0.5, s1 * 0.5, c1, 0, s1, u1, 1);
@@ -148,7 +136,6 @@ function createCylinderMesh(segments = 16) {
     pushV(c1 * 0.5, 0.5, s1 * 0.5, c1, 0, s1, u1, 1);
     pushV(c0 * 0.5, 0.5, s0 * 0.5, c0, 0, s0, u0, 1);
 
-    // Top cap
     pushV(0, 0.5, 0, 0, 1, 0, 0.5, 0.5);
     pushV(c1 * 0.5, 0.5, s1 * 0.5, 0, 1, 0, 0.5 + c1 * 0.5, 0.5 + s1 * 0.5);
     pushV(c0 * 0.5, 0.5, s0 * 0.5, 0, 1, 0, 0.5 + c0 * 0.5, 0.5 + s0 * 0.5);
@@ -165,8 +152,8 @@ function createBowlMesh(segments = 24) {
     { y: 0.58, r: 1.0 },
   ];
   const verts = [];
-  const pushV = (x, y, z, nx, ny, nz, u, v) => {
-    verts.push(x, y, z, nx, ny, nz, u, v, 0);
+  const pushV = (x, y, z, nx, ny, nz, u, v, isInner) => {
+    verts.push(x, y, z, nx, ny, nz, u, v, isInner);
   };
   for (let r = 0; r < rings.length - 1; r += 1) {
     const r0 = rings[r];
@@ -179,23 +166,23 @@ function createBowlMesh(segments = 24) {
       const u0 = i / segments; const u1 = (i + 1) / segments;
       const v0 = r / (rings.length - 1); const v1 = (r + 1) / (rings.length - 1);
 
-      // Outer shell
-      pushV(c0 * r0.r, r0.y, s0 * r0.r, c0, 0.25, s0, u0, v0);
-      pushV(c1 * r0.r, r0.y, s1 * r0.r, c1, 0.25, s1, u1, v0);
-      pushV(c1 * r1.r, r1.y, s1 * r1.r, c1, 0.25, s1, u1, v1);
-      pushV(c0 * r0.r, r0.y, s0 * r0.r, c0, 0.25, s0, u0, v0);
-      pushV(c1 * r1.r, r1.y, s1 * r1.r, c1, 0.25, s1, u1, v1);
-      pushV(c0 * r1.r, r1.y, s0 * r1.r, c0, 0.25, s0, u0, v1);
+      // Outer shell (black lacquer, u in [0, 0.48])
+      pushV(c0 * r0.r, r0.y, s0 * r0.r, c0, 0.25, s0, u0 * 0.45, v0, 0);
+      pushV(c1 * r0.r, r0.y, s1 * r0.r, c1, 0.25, s1, u1 * 0.45, v0, 0);
+      pushV(c1 * r1.r, r1.y, s1 * r1.r, c1, 0.25, s1, u1 * 0.45, v1, 0);
+      pushV(c0 * r0.r, r0.y, s0 * r0.r, c0, 0.25, s0, u0 * 0.45, v0, 0);
+      pushV(c1 * r1.r, r1.y, s1 * r1.r, c1, 0.25, s1, u1 * 0.45, v1, 0);
+      pushV(c0 * r1.r, r1.y, s0 * r1.r, c0, 0.25, s0, u0 * 0.45, v1, 0);
 
-      // Inner shell (slightly smaller)
+      // Inner shell (deep vermilion-red lacquer, u in [0.55, 0.98])
       const ir0 = r0.r * 0.92;
       const ir1 = r1.r * 0.92;
-      pushV(c0 * ir0, r0.y + 0.02, s0 * ir0, -c0, 0.4, -s0, u0, v0);
-      pushV(c1 * ir1, r1.y + 0.02, s1 * ir1, -c1, 0.4, -s1, u1, v1);
-      pushV(c1 * ir0, r0.y + 0.02, s1 * ir0, -c1, 0.4, -s1, u1, v0);
-      pushV(c0 * ir0, r0.y + 0.02, s0 * ir0, -c0, 0.4, -s0, u0, v0);
-      pushV(c0 * ir1, r1.y + 0.02, s0 * ir1, -c0, 0.4, -s0, u0, v1);
-      pushV(c1 * ir1, r1.y + 0.02, s1 * ir1, -c1, 0.4, -s1, u1, v1);
+      pushV(c0 * ir0, r0.y + 0.02, s0 * ir0, -c0, 0.4, -s0, 0.55 + u0 * 0.42, v0, 0);
+      pushV(c1 * ir1, r1.y + 0.02, s1 * ir1, -c1, 0.4, -s1, 0.55 + u1 * 0.42, v1, 0);
+      pushV(c1 * ir0, r0.y + 0.02, s1 * ir0, -c1, 0.4, -s1, 0.55 + u1 * 0.42, v0, 0);
+      pushV(c0 * ir0, r0.y + 0.02, s0 * ir0, -c0, 0.4, -s0, 0.55 + u0 * 0.42, v0, 0);
+      pushV(c0 * ir1, r1.y + 0.02, s0 * ir1, -c0, 0.4, -s0, 0.55 + u0 * 0.42, v1, 0);
+      pushV(c1 * ir1, r1.y + 0.02, s1 * ir1, -c1, 0.4, -s1, 0.55 + u1 * 0.42, v1, 0);
     }
   }
   const arr = new Float32Array(verts);
@@ -264,29 +251,29 @@ void main() {
   vec4 texCol = texture2D(uTex, vUv);
 
   // Freshly sliced tofu interior gets subtle warm wet gloss
-  vec3 base = texCol.rgb * uTint * mix(1.0, 1.08, vCut);
+  vec3 base = texCol.rgb * uTint * mix(1.0, 1.06, vCut);
 
-  // Warm overhead omakase pendant spotlight
-  vec3 lightPos = vec3(0.2, 4.4, -1.2);
+  // Overhead warm-white linear kitchen LED strip tracking above player & board
+  vec3 lightPos = vec3(0.1, 4.6, uCamPos.z - 5.2);
   vec3 L = safeNorm3(lightPos - vWorldPos);
   float diff = max(dot(N, L), 0.0);
 
   vec3 H = safeNorm3(L + V);
-  float spec = pow(max(dot(N, H), 0.0), max(2.0, uSpecPower)) * (uSpecStrength + vCut * 0.25);
+  float spec = pow(max(dot(N, H), 0.0), max(2.0, uSpecPower)) * (uSpecStrength + vCut * 0.22);
 
-  // Cool izakaya rim fill + crimson Ultimate phase rim
-  vec3 rimL = safeNorm3(vec3(-2.5, 2.2, -5.0));
+  // Subtle cool kitchen fill + crimson Ultimate phase rim
+  vec3 rimL = safeNorm3(vec3(-2.6, 2.5, -16.0));
   float rimDiff = max(dot(N, rimL), 0.0);
-  vec3 warmKey = mix(vec3(1.08, 0.94, 0.78), vec3(1.18, 0.56, 0.42), uUltimate * 0.65);
-  vec3 rimCol = mix(vec3(0.24, 0.22, 0.28), vec3(0.95, 0.16, 0.12), uUltimate);
-  vec3 ambient = mix(vec3(0.24, 0.19, 0.15), vec3(0.30, 0.12, 0.10), uUltimate * 0.75);
+  vec3 warmKey = mix(vec3(1.04, 0.98, 0.90), vec3(1.16, 0.56, 0.44), uUltimate * 0.65);
+  vec3 rimCol = mix(vec3(0.24, 0.28, 0.34), vec3(0.95, 0.18, 0.14), uUltimate);
+  vec3 ambient = mix(vec3(0.30, 0.28, 0.25), vec3(0.32, 0.14, 0.12), uUltimate * 0.72);
 
-  vec3 color = base * (ambient + warmKey * diff * 0.92 + rimCol * rimDiff * 0.35);
+  vec3 color = base * (ambient + warmKey * diff * 0.85 + rimCol * rimDiff * 0.30);
   color += warmKey * spec + uEmissive;
 
-  // Distance atmospheric fog
+  // Gentle distance atmospheric depth (keeps Chef clearly visible even at 300cm!)
   float dist = length(uCamPos - vWorldPos);
-  float fogF = clamp((dist - 5.5) / 17.0, 0.0, 0.82);
+  float fogF = clamp((dist - 14.0) / 24.0, 0.0, 0.55);
   color = mix(color, uFogColor, fogF);
 
   gl_FragColor = vec4(color, uAlpha);
@@ -307,100 +294,110 @@ function buildProceduralCanvases() {
   return {
     hinoki: makeCanvasTex(256, (ctx, s) => {
       const g = ctx.createLinearGradient(0, 0, s, 0);
-      g.addColorStop(0, '#C99B66');
-      g.addColorStop(0.5, '#E2BA84');
-      g.addColorStop(1, '#C59660');
+      g.addColorStop(0, '#C99E6B');
+      g.addColorStop(0.5, '#DFB987');
+      g.addColorStop(1, '#C59A66');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, s, s);
-      // Fine cypress wood grain lines
-      for (let i = 0; i < 90; i += 1) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(130, 82, 38, 0.12)' : 'rgba(255, 236, 200, 0.11)';
+      // Fine cypress grain
+      for (let i = 0; i < 84; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(130, 82, 38, 0.10)' : 'rgba(255, 240, 210, 0.10)';
         ctx.fillRect((i * 19) % s, 0, 2 + (i % 3), s);
       }
-      // Subtle chef knife scars across board
-      ctx.strokeStyle = 'rgba(92, 54, 24, 0.16)';
+      // Subtle knife scratch marks across board
+      ctx.strokeStyle = 'rgba(84, 52, 24, 0.18)';
       ctx.lineWidth = 1;
-      for (let i = 0; i < 24; i += 1) {
-        const y = (i * 11 + 7) % s;
+      for (let i = 0; i < 28; i += 1) {
+        const y = (i * 9 + 5) % s;
         ctx.beginPath();
-        ctx.moveTo(16, y);
-        ctx.lineTo(s - 16, y + ((i % 3) - 1) * 4);
+        ctx.moveTo(14, y);
+        ctx.lineTo(s - 14, y + ((i % 3) - 1) * 3);
         ctx.stroke();
       }
-      // Warm specular center highlight strip
-      const sheen = ctx.createLinearGradient(0, 0, s, 0);
-      sheen.addColorStop(0, 'rgba(255,245,220,0)');
-      sheen.addColorStop(0.5, 'rgba(255,245,220,0.16)');
-      sheen.addColorStop(1, 'rgba(255,245,220,0)');
-      ctx.fillStyle = sheen;
-      ctx.fillRect(0, 0, s, s);
     }),
 
     tofu: makeCanvasTex(128, (ctx, s) => {
-      ctx.fillStyle = '#FBF6EC';
+      // Matte ivory silk tofu block
+      ctx.fillStyle = '#F6F1E6';
       ctx.fillRect(0, 0, s, s);
-      // Subtle silk tofu curd micro-texture
-      for (let i = 0; i < 180; i += 1) {
+      for (let i = 0; i < 160; i += 1) {
         const x = (i * 37) % s;
         const y = (i * 53) % s;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(220, 205, 180, 0.18)' : 'rgba(255, 255, 255, 0.28)';
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(218, 206, 186, 0.16)' : 'rgba(255, 255, 255, 0.22)';
         ctx.fillRect(x, y, 3, 2);
       }
     }),
 
-    woodWall: makeCanvasTex(256, (ctx, s) => {
-      ctx.fillStyle = '#1E140E';
+    tileWall: makeCanvasTex(256, (ctx, s) => {
+      // Olive-grey kitchen tile backsplash
+      ctx.fillStyle = '#3E423B';
       ctx.fillRect(0, 0, s, s);
-      const slats = 16;
-      const w = s / slats;
-      for (let i = 0; i < slats; i += 1) {
-        ctx.fillStyle = i % 2 === 0 ? '#2D1D14' : '#25170F';
-        ctx.fillRect(i * w + 2, 0, w - 4, s);
-        ctx.fillStyle = 'rgba(255, 196, 128, 0.06)';
-        ctx.fillRect(i * w + 2, 0, 2, s);
+      const cols = 8;
+      const rows = 8;
+      const tw = s / cols;
+      const th = s / rows;
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const shade = ((r * 7 + c * 13) % 5) * 3;
+          ctx.fillStyle = `rgb(${68 + shade}, ${72 + shade}, ${64 + shade})`;
+          ctx.fillRect(c * tw + 2, r * th + 2, tw - 4, th - 4);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+          ctx.fillRect(c * tw + 2, r * th + 2, tw - 4, 3);
+        }
       }
     }),
 
-    counterDark: makeCanvasTex(256, (ctx, s) => {
-      ctx.fillStyle = '#241811';
+    creamCounter: makeCanvasTex(256, (ctx, s) => {
+      // Matte cream kitchen counter
+      ctx.fillStyle = '#CFC8BA';
       ctx.fillRect(0, 0, s, s);
-      for (let i = 0; i < 48; i += 1) {
-        ctx.fillStyle = 'rgba(0,0,0,0.14)';
-        ctx.fillRect(0, (i * 9) % s, s, 2);
+      for (let i = 0; i < 60; i += 1) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(120,112,98,0.06)' : 'rgba(255,252,245,0.08)';
+        ctx.fillRect(0, (i * 7) % s, s, 2);
       }
     }),
 
     chefCoat: makeCanvasTex(128, (ctx, s) => {
-      ctx.fillStyle = '#F2EDE4';
+      ctx.fillStyle = '#F2EFE9';
       ctx.fillRect(0, 0, s, s);
-      ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.05)';
       ctx.lineWidth = 1;
       for (let i = 0; i < s; i += 8) {
         ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, s); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(s, i); ctx.stroke();
       }
     }),
 
     sakeLabel: makeCanvasTex(128, (ctx, s) => {
-      ctx.fillStyle = '#1E2D1F';
+      ctx.fillStyle = '#1E2C1F';
       ctx.fillRect(0, 0, s, s);
-      ctx.fillStyle = '#F5ECD8';
-      ctx.fillRect(18, 22, s - 36, s - 44);
+      ctx.fillStyle = '#F2EAD8';
+      ctx.fillRect(18, 24, s - 36, s - 48);
       ctx.fillStyle = '#B8251E';
-      ctx.fillRect(s / 2 - 12, 34, 24, 24);
+      ctx.fillRect(s / 2 - 10, 36, 20, 20);
       ctx.fillStyle = '#1C1612';
-      ctx.fillRect(s / 2 - 4, 64, 8, 30);
+      ctx.fillRect(s / 2 - 4, 62, 8, 28);
     }),
 
-    ceramic: makeCanvasTex(128, (ctx, s) => {
-      ctx.fillStyle = '#2B2420';
+    blueJar: makeCanvasTex(128, (ctx, s) => {
+      const g = ctx.createLinearGradient(0, 0, 0, s);
+      g.addColorStop(0, '#3B6488');
+      g.addColorStop(0.5, '#294A68');
+      g.addColorStop(1, '#1C354C');
+      ctx.fillStyle = g;
       ctx.fillRect(0, 0, s, s);
-      ctx.fillStyle = '#8F271E';
-      ctx.fillRect(0, 0, s, 18);
-      for (let i = 0; i < 40; i += 1) {
-        ctx.fillStyle = 'rgba(255,255,255,0.05)';
-        ctx.fillRect((i * 29) % s, (i * 41) % s, 4, 2);
-      }
+      ctx.fillStyle = 'rgba(220, 238, 255, 0.14)';
+      ctx.fillRect(0, 18, s, 8);
+      ctx.fillRect(0, s - 26, s, 6);
+    }),
+
+    lacquerBowl: makeCanvasTex(128, (ctx, s) => {
+      // Left half: glossy black lacquer exterior; right half: deep vermilion-red lacquer interior
+      ctx.fillStyle = '#161312';
+      ctx.fillRect(0, 0, s / 2, s);
+      ctx.fillStyle = '#8F1E16';
+      ctx.fillRect(s / 2, 0, s / 2, s);
+      ctx.fillStyle = '#B8291E';
+      ctx.fillRect(s / 2, 0, s / 2, 16);
     }),
 
     copper: makeCanvasTex(128, (ctx, s) => {
@@ -419,7 +416,6 @@ function buildProceduralCanvases() {
       g.addColorStop(1, '#6E3F12');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, s, s);
-      // Swirling dashi miso clouds
       for (let i = 0; i < 18; i += 1) {
         ctx.strokeStyle = 'rgba(246, 209, 134, 0.22)';
         ctx.lineWidth = 6;
@@ -463,7 +459,6 @@ export class IzakayaRenderer3D {
     if (!gl) return;
     this.gl = gl;
 
-    // Compile shader program
     this.program = this._createProgram(LIT_VS, LIT_FS);
     if (!this.program) return;
 
@@ -487,18 +482,15 @@ export class IzakayaRenderer3D {
       uFogColor: gl.getUniformLocation(this.program, 'uFogColor'),
     };
 
-    // Upload procedural POT textures
     const canvases = buildProceduralCanvases();
     for (const key of Object.keys(canvases)) {
       this.tex[key] = this._createTextureFromCanvas(canvases[key]);
     }
 
-    // Create static mesh buffers
     this.meshes.box = this._uploadStaticMesh(createUnitBoxMesh());
     this.meshes.cyl = this._uploadStaticMesh(createCylinderMesh(16));
     this.meshes.bowl = this._uploadStaticMesh(createBowlMesh(24));
 
-    // Create reusable dynamic buffers for sliced tofu & severed chunks
     this.tofuBuf = this._createBuffer();
     this.chunkBuf = this._createBuffer();
 
@@ -632,9 +624,9 @@ export class IzakayaRenderer3D {
     this.lastAspect = aspect;
 
     const ult = sim.ultimateBlend || 0;
-    const bgR = 0.08 + ult * 0.14;
-    const bgG = 0.055 - ult * 0.025;
-    const bgB = 0.042 - ult * 0.015;
+    const bgR = 0.09 + ult * 0.14;
+    const bgG = 0.095 - ult * 0.04;
+    const bgB = 0.088 - ult * 0.035;
     gl.clearColor(bgR, bgG, bgB, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
@@ -642,7 +634,8 @@ export class IzakayaRenderer3D {
     gl.uniform1f(this.locs.uUltimate, ult);
     gl.uniform3f(this.locs.uFogColor, bgR, bgG, bgB);
 
-    if (sim.state === 'defeat') {
+    // Defeat: first 0.95s shows diced tofu shattering on the cutting board, then Miso Soup bowl!
+    if (sim.state === 'defeat' && sim.resultTimer >= 0.95) {
       this._renderMisoSoupScene(sim, aspect);
       return;
     }
@@ -652,467 +645,673 @@ export class IzakayaRenderer3D {
 
   _renderKitchenScene(sim, aspect) {
     const gl = this.gl;
-    const progress = Math.max(0, Math.min(1, sim.distanceTraveled / TOTAL_DISTANCE_CM));
     const isWide = aspect >= 1.15;
+    const tofuZ = sim.tofuZ || 0;
 
-    // Camera shake
-    const shX = (Math.sin(sim.time * 62) * 0.08) * sim.shake;
-    const shY = (Math.cos(sim.time * 74) * 0.06) * sim.shake;
+    const shX = (Math.sin(sim.time * 62) * 0.07) * sim.shake;
+    const shY = (Math.cos(sim.time * 74) * 0.05) * sim.shake;
 
-    // Camera position: behind-the-tofu perspective, full-bleed across 16:9 desktop & 9:16 mobile
-    let camPos = [sim.tofuX * 0.22 + shX, isWide ? 1.52 + shY : 1.56 + shY, isWide ? 2.45 : 2.55];
-    let lookAt = [sim.tofuX * 0.12, isWide ? 0.56 : 0.58, -3.5];
+    // Camera physically tracks behind tofuZ along -Z (~13 deg downward pitch)
+    let camPos = [sim.tofuX * 0.16 + shX, 1.48 + shY, tofuZ + 2.55];
+    let lookAt = [sim.tofuX * 0.10, 0.55, tofuZ - 5.5];
 
     if (sim.state === 'title') {
-      camPos = [Math.sin(sim.time * 0.35) * 0.22, isWide ? 1.44 : 1.48, isWide ? 2.65 : 2.85];
-      lookAt = [0, 0.22, -2.6];
+      camPos = [Math.sin(sim.time * 0.35) * 0.18, 1.48, 2.55];
+      lookAt = [0, 0.52, -5.5];
     } else if (sim.state === 'victory') {
       const t = Math.min(1, sim.resultTimer * 0.85);
-      camPos = [0.85 * Math.sin(t * 1.2) + shX, 1.42 + shY, 2.05 - t * 0.55];
-      lookAt = [0, 1.15, -2.0];
+      camPos = [0.75 * Math.sin(t * 1.2) + shX, 1.44 + shY, tofuZ + 2.45 - t * 0.55];
+      lookAt = [0, 1.35, CHEF_WORLD_Z];
     }
 
     const fovDeg = isWide ? 46 : 54;
     this.lastFovDeg = fovDeg;
-    const proj = mat4Perspective((fovDeg * Math.PI) / 180, aspect, 0.1, 45.0);
+    const proj = mat4Perspective((fovDeg * Math.PI) / 180, aspect, 0.1, 48.0);
     const view = mat4LookAt(camPos, lookAt, [0, 1, 0]);
     const viewProj = mat4Mul(proj, view);
 
     gl.uniformMatrix4fv(this.locs.uViewProj, false, viewProj);
     gl.uniform3f(this.locs.uCamPos, camPos[0], camPos[1], camPos[2]);
 
-    // 1. Hinoki Cutting Board & Dark Walnut Counter Base (scrolling wood grain + full 16:9 reach)
-    const scrollWorld = sim.distanceTraveled * 0.055;
-    const boardLen = 18.0;
-    const boardZ = -5.2;
+    // 1. REAL FIXED 3D WORLD FINITE 300cm CUTTING BOARD (Z = +1.2 -> -17.2)
+    const boardLen = 18.4;
+    const boardCenterZ = -8.0;
     this._drawMesh(
       this.meshes.box,
-      mat4TRS(0, -0.09, boardZ, 0, 0, 0, BOARD_HALF_W * 2, 0.18, boardLen),
+      mat4TRS(0, -0.09, boardCenterZ, 0, 0, 0, BOARD_HALF_W * 2, 0.18, boardLen),
       'hinoki',
-      { uvScale: [1.2, 6.4], uvOffset: [0, -scrollWorld * 0.36], specPower: 38, specStrength: 0.32 }
+      { uvScale: [1.2, 7.2], specPower: 34, specStrength: 0.24 }
     );
-    // Counter dark under-apron (extends across full 16:9 izakaya bar counter)
+    // Matte cream kitchen counter beneath & flanking the finite cutting board
     this._drawMesh(
       this.meshes.box,
-      mat4TRS(0, -0.58, boardZ, 0, 0, 0, 16.0, 0.82, boardLen + 1.0),
-      'counterDark',
-      { uvScale: [6.0, 5.2], uvOffset: [0, -scrollWorld * 0.28], specPower: 12, specStrength: 0.08 }
+      mat4TRS(0, -0.52, -8.2, 0, 0, 0, 14.5, 0.70, 21.0),
+      'creamCounter',
+      { uvScale: [5.0, 7.0], specPower: 14, specStrength: 0.08 }
     );
-    // Brass board edge rails
-    for (const side of [-1, 1]) {
+
+    // Subtle fixed-world 50cm edge notch markers on the cutting board (Z = -2.75, -5.5, ..., -16.5)
+    for (let seg = 1; seg <= 6; seg += 1) {
+      const mz = -(seg * 50 / 300) * 16.5;
+      for (const side of [-1, 1]) {
+        this._drawMesh(
+          this.meshes.box,
+          mat4TRS(side * (BOARD_HALF_W - 0.12), 0.004, mz, 0, 0, 0, 0.20, 0.005, 0.028),
+          'white',
+          { tint: [0.55, 0.36, 0.20], specPower: 16, specStrength: 0.1 }
+        );
+      }
+    }
+
+    // 1b. Wet Dark Circular Tofu-Water Stains pinned at fixed world (x, z)
+    for (let i = 0; i < sim.waterStains.length; i += 1) {
+      const st = sim.waterStains[i];
+      if (st.z > camPos[2]) continue;
       this._drawMesh(
-        this.meshes.box,
-        mat4TRS(side * (BOARD_HALF_W + 0.05), -0.03, boardZ, 0, 0, 0, 0.09, 0.22, boardLen),
-        'counterDark',
-        { tint: [0.55, 0.38, 0.24], specPower: 28, specStrength: 0.22 }
+        this.meshes.cyl,
+        mat4TRS(st.x, 0.003, st.z, 0, 0, 0, st.r * 2, 0.004, st.r * 2),
+        'white',
+        { tint: [0.42, 0.30, 0.18], specPower: 64, specStrength: 0.55, alpha: 0.42 }
       );
     }
 
-    // 1b. Physical 3D Distance Ruler Lines & 50cm Golden Threshold Bars rushing under the tofu!
-    for (let cm = 10; cm <= TOTAL_DISTANCE_CM; cm += 10) {
-      const mz = -(cm - sim.distanceTraveled) * 0.055;
-      if (mz < -10.5 || mz > 2.6) continue;
-      const isMajor = cm % 50 === 0;
-      if (isMajor) {
-        this._drawMesh(
-          this.meshes.box,
-          mat4TRS(0, 0.004, mz, 0, 0, 0, BOARD_HALF_W * 1.96, 0.008, 0.055),
-          'white',
-          {
-            tint: [0.96, 0.78, 0.42],
-            emissive: cm === 250 ? [0.65, 0.18, 0.10] : [0.32, 0.22, 0.08],
-            specPower: 42,
-            specStrength: 0.35,
-          }
-        );
-      } else {
-        for (const side of [-1, 1]) {
+    // 2. FLANKING BLACK-METAL INDUSTRIAL SHELVES IN FIXED 3D WORLD SPACE
+    // Placed at Z = -2.5, -6.5, -10.5, -14.5 on both Left (-3.35) & Right (+3.35)
+    const shelfZs = [-2.5, -6.5, -10.5, -14.5];
+    for (let sIdx = 0; sIdx < shelfZs.length; sIdx += 1) {
+      const sz = shelfZs[sIdx];
+      if (sz > camPos[2] + 2.0) continue;
+      for (const side of [-1, 1]) {
+        const sx = side * 3.35;
+        // 2 black-metal vertical uprights
+        for (const dz of [-1.25, 1.25]) {
           this._drawMesh(
             this.meshes.box,
-            mat4TRS(side * (BOARD_HALF_W - 0.14), 0.004, mz, 0, 0, 0, 0.22, 0.006, 0.024),
-            'counterDark',
-            { tint: [0.48, 0.32, 0.18], specPower: 18, specStrength: 0.12 }
+            mat4TRS(sx, 1.45, sz + dz, 0, 0, 0, 0.08, 3.2, 0.08),
+            'white',
+            { tint: [0.12, 0.13, 0.14], specPower: 32, specStrength: 0.28 }
           );
         }
-      }
-    }
-
-    // 1c. Flanking Side-Counter Props (Sake Bottles & Ceramic Dishes) gliding past left & right!
-    const propSpacing = 2.4;
-    const propOffset = scrollWorld % propSpacing;
-    for (let i = 0; i < 6; i += 1) {
-      const pz = -9.6 + i * propSpacing + propOffset;
-      if (pz < -10.2 || pz > 2.4) continue;
-      const isEven = (Math.floor(scrollWorld / propSpacing) + i) % 2 === 0;
-      this._drawMesh(
-        isEven ? this.meshes.cyl : this.meshes.bowl,
-        mat4TRS(-BOARD_HALF_W - 0.58, isEven ? 0.22 : 0.02, pz, 0, 0, 0, isEven ? 0.24 : 0.26, isEven ? 0.62 : 0.22, isEven ? 0.24 : 0.26),
-        isEven ? 'sakeLabel' : 'ceramic',
-        { specPower: 40, specStrength: 0.4 }
-      );
-      this._drawMesh(
-        !isEven ? this.meshes.cyl : this.meshes.bowl,
-        mat4TRS(BOARD_HALF_W + 0.58, !isEven ? 0.22 : 0.02, pz, 0, 0, 0, !isEven ? 0.24 : 0.26, !isEven ? 0.62 : 0.22, !isEven ? 0.24 : 0.26),
-        !isEven ? 'sakeLabel' : 'ceramic',
-        { specPower: 40, specStrength: 0.4 }
-      );
-    }
-
-    // 2. Moody Izakaya Back Wall, Shelves, Sake Bottles, Ceramic Bowls, Copper Pots (full 16:9 width!)
-    const wallZ = -10.8;
-    this._drawMesh(
-      this.meshes.box,
-      mat4TRS(0, 2.6, wallZ, 0, 0, 0, 26.0, 8.2, 0.3),
-      'woodWall',
-      { uvScale: [7.5, 2.2], specPower: 10, specStrength: 0.06 }
-    );
-    // Warm paper lantern glow strips overhead (5 across widescreen)
-    for (const lx of [-5.2, -2.5, 0, 2.5, 5.2]) {
-      this._drawMesh(
-        this.meshes.cyl,
-        mat4TRS(lx, 3.6, -5.8, 0, 0, 0, 0.42, 0.56, 0.42),
-        'white',
-        {
-          tint: [1.0, 0.82, 0.52],
-          emissive: sim.ultimateBlend > 0.3
-            ? [0.75, 0.18, 0.12]
-            : [0.65, 0.36, 0.14],
-          specStrength: 0.05,
+        // 3 horizontal shelf decks
+        for (const sy of [0.65, 1.55, 2.45]) {
+          this._drawMesh(
+            this.meshes.box,
+            mat4TRS(sx, sy, sz, 0, 0, 0, 0.92, 0.06, 2.75),
+            'white',
+            { tint: [0.14, 0.15, 0.16], specPower: 28, specStrength: 0.22 }
+          );
         }
-      );
-    }
-    // Back wooden shelf (full widescreen)
-    this._drawMesh(
-      this.meshes.box,
-      mat4TRS(0, 1.85, wallZ + 0.45, 0, 0, 0, 18.0, 0.1, 0.65),
-      'counterDark',
-      { uvScale: [6, 1] }
-    );
-    // Sake bottles on left shelf
-    for (let i = 0; i < 6; i += 1) {
-      const bx = -5.0 + i * 0.52;
-      this._drawMesh(
-        this.meshes.cyl,
-        mat4TRS(bx, 2.22, wallZ + 0.48, 0, 0, 0, 0.2, 0.64, 0.2),
-        'sakeLabel',
-        { specPower: 42, specStrength: 0.45 }
-      );
-      this._drawMesh(
-        this.meshes.cyl,
-        mat4TRS(bx, 2.62, wallZ + 0.48, 0, 0, 0, 0.08, 0.22, 0.08),
-        'ceramic',
-        { tint: [0.22, 0.32, 0.22], specPower: 42, specStrength: 0.4 }
-      );
-    }
-    // Ceramic bowls on right shelf
-    for (let i = 0; i < 5; i += 1) {
-      const bx = 1.65 + i * 0.62;
-      this._drawMesh(
-        this.meshes.bowl,
-        mat4TRS(bx, 1.9, wallZ + 0.48, 0, 0, 0, 0.24, 0.26, 0.24),
-        'ceramic',
-        { specPower: 36, specStrength: 0.35 }
-      );
-    }
-    // Hanging hammered copper pots
-    for (const px of [-4.6, -2.4, 2.4, 4.6]) {
-      this._drawMesh(
-        this.meshes.cyl,
-        mat4TRS(px, 3.05, -7.8, Math.PI * 0.5, 0, 0, 0.68, 0.16, 0.68),
-        'copper',
-        { specPower: 52, specStrength: 0.55 }
-      );
-    }
 
-    // 3. Detailed 3D Chef looming closer as 300cm -> 0cm
-    const chefZ = sim.state === 'victory'
-      ? -2.1
-      : -7.8 + progress * 5.65;
-    this._renderChef(sim, chefZ);
-
-    // 4. Player's Live Sliced 3D Tofu Block (with lively forward-sliding bob & wet trail!)
-    let tofuPosX = sim.tofuX;
-    let tofuPosY = 0;
-    let tofuPosZ = 0;
-    let tofuRx = 0;
-    let tofuRz = sim.tofuTilt;
-    let sx = 1.0 + sim.tofuJiggle * 0.12;
-    let sy = 1.0 - sim.tofuJiggle * 0.10;
-    let sz = 1.0 + sim.tofuJiggle * 0.08;
-
-    if (sim.state === 'playing') {
-      const stride = Math.sin(sim.time * 11.0);
-      tofuPosY = Math.abs(stride) * 0.022;
-      tofuRx = -0.055 - stride * 0.024;
-      for (let tIdx = 0; tIdx < 3; tIdx += 1) {
-        const tz = 0.42 + tIdx * 0.36 + ((scrollWorld * 2.2) % 0.36);
-        const tw = Math.max(0.18, 0.52 * Math.sqrt(Math.max(0.1, sim.remainingPct / 100)) * (1 - tIdx * 0.16));
+        // Packed props on shelves (sake/soy bottles, blue ceramic jars, stacked bowls, copper pots)
+        const bxBase = sx - side * 0.12;
+        // Lower shelf: sake & soy bottles
+        for (let k = 0; k < 3; k += 1) {
+          const pz = sz - 0.8 + k * 0.72;
+          this._drawMesh(
+            this.meshes.cyl,
+            mat4TRS(bxBase, 1.02, pz, 0, 0, 0, 0.20, 0.64, 0.20),
+            k === 1 ? 'blueJar' : 'sakeLabel',
+            { specPower: 42, specStrength: 0.42 }
+          );
+          // Bottle neck
+          this._drawMesh(
+            this.meshes.cyl,
+            mat4TRS(bxBase, 1.42, pz, 0, 0, 0, 0.075, 0.20, 0.075),
+            'white',
+            { tint: [0.16, 0.20, 0.16], specPower: 42, specStrength: 0.4 }
+          );
+        }
+        // Middle shelf: blue ceramic jars & stacked ceramic bowls
         this._drawMesh(
-          this.meshes.box,
-          mat4TRS(sim.tofuX, 0.003, tz, 0, 0, 0, tw, 0.004, 0.24),
-          'white',
-          { tint: [0.95, 0.96, 1.0], specPower: 64, specStrength: 0.6, alpha: 0.16 - tIdx * 0.04 }
+          this.meshes.cyl,
+          mat4TRS(bxBase, 1.88, sz - 0.62, 0, 0, 0, 0.34, 0.56, 0.34),
+          'blueJar',
+          { specPower: 46, specStrength: 0.48 }
+        );
+        for (let b = 0; b < 3; b += 1) {
+          this._drawMesh(
+            this.meshes.bowl,
+            mat4TRS(bxBase, 1.60 + b * 0.14, sz + 0.45, 0, 0, 0, 0.28, 0.22, 0.28),
+            'lacquerBowl',
+            { specPower: 38, specStrength: 0.35 }
+          );
+        }
+        // Upper shelf: copper pots
+        this._drawMesh(
+          this.meshes.cyl,
+          mat4TRS(bxBase, 2.74, sz + ((sIdx % 2) * 0.4 - 0.2), 0, 0, 0, 0.56, 0.48, 0.56),
+          'copper',
+          { specPower: 52, specStrength: 0.55 }
         );
       }
     }
 
-    if (sim.state === 'victory') {
-      // Slow-mo Tofu Headbutt KO launch into Chef's forehead!
-      const t = Math.min(1.0, sim.resultTimer / 0.42);
-      const ease = 1 - Math.pow(1 - t, 2);
-      if (sim.resultTimer <= 0.42) {
-        tofuPosX = sim.tofuX * (1 - ease);
-        tofuPosY = ease * 1.48 + Math.sin(t * Math.PI) * 0.55;
-        tofuPosZ = -ease * 1.92;
-        tofuRx = -t * Math.PI * 1.6;
-      } else {
-        // Rebound gently in slow-mo after smacking Chef's forehead
-        const rt = Math.min(1.5, sim.resultTimer - 0.42);
-        tofuPosX = rt * 0.25;
-        tofuPosY = Math.max(0.18, 1.48 - rt * rt * 1.1);
-        tofuPosZ = -1.92 + rt * 0.65;
-        tofuRx = -Math.PI * 1.6 - rt * 2.2;
+    // 3. OVERHEAD LINEAR WARM-WHITE CEILING LED STRIP (runs along entire kitchen length)
+    this._drawMesh(
+      this.meshes.box,
+      mat4TRS(0, 4.35, -9.0, 0, 0, 0, 0.34, 0.08, 22.0),
+      'white',
+      {
+        tint: [1.0, 0.97, 0.90],
+        emissive: sim.ultimateBlend > 0.35 ? [0.95, 0.45, 0.35] : [0.95, 0.92, 0.84],
+        specStrength: 0.05,
+      }
+    );
+
+    // 4. BACK KITCHEN AT WALL_WORLD_Z = -20.8 (Olive-grey tile, range hood, gas burners, hanging pans)
+    const frac = sim.ultimateBlend || 0;
+    if (frac < 0.85) {
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(0, 2.4, WALL_WORLD_Z, 0, 0, 0, 18.0, 7.6, 0.3),
+        'tileWall',
+        { uvScale: [6.0, 2.5], specPower: 22, specStrength: 0.18, alpha: 1.0 - frac * 0.7 }
+      );
+    }
+
+    // Stainless-steel commercial range hood above the back stove
+    this._drawMesh(
+      this.meshes.box,
+      mat4TRS(0, 3.55, WALL_WORLD_Z + 1.05, 0, 0, 0, 7.2, 0.85, 1.9),
+      'white',
+      { tint: [0.70, 0.73, 0.75], specPower: 54, specStrength: 0.52 }
+    );
+    // Range hood flue duct
+    this._drawMesh(
+      this.meshes.box,
+      mat4TRS(0, 4.5, WALL_WORLD_Z + 0.85, 0, 0, 0, 2.6, 1.2, 1.1),
+      'white',
+      { tint: [0.64, 0.67, 0.70], specPower: 48, specStrength: 0.45 }
+    );
+
+    // Hanging pans & copper pots under the hood / rack
+    for (const px of [-3.6, -2.2, 2.2, 3.6]) {
+      this._drawMesh(
+        this.meshes.cyl,
+        mat4TRS(px, 2.75, WALL_WORLD_Z + 0.75, Math.PI * 0.5, 0, 0, 0.62, 0.12, 0.62),
+        px < 0 ? 'copper' : 'white',
+        { tint: px < 0 ? [1, 1, 1] : [0.22, 0.23, 0.25], specPower: 50, specStrength: 0.52 }
+      );
+    }
+
+    // Back commercial stove deck + GLOWING CYAN-BLUE GAS STOVE BURNERS!
+    this._drawMesh(
+      this.meshes.box,
+      mat4TRS(0, 0.55, WALL_WORLD_Z + 1.15, 0, 0, 0, 8.2, 1.1, 1.6),
+      'white',
+      { tint: [0.22, 0.24, 0.26], specPower: 38, specStrength: 0.35 }
+    );
+    const flamePulse = 0.88 + 0.12 * Math.sin(sim.time * 19.0);
+    for (const bx of [-2.4, -1.2, 1.2, 2.4]) {
+      // Cast iron burner grate
+      this._drawMesh(
+        this.meshes.cyl,
+        mat4TRS(bx, 1.12, WALL_WORLD_Z + 1.15, 0, 0, 0, 0.56, 0.04, 0.56),
+        'white',
+        { tint: [0.12, 0.13, 0.14], specPower: 20, specStrength: 0.15 }
+      );
+      // Glowing cyan-blue gas flame ring
+      this._drawMesh(
+        this.meshes.cyl,
+        mat4TRS(bx, 1.16, WALL_WORLD_Z + 1.15, 0, sim.time * 2.0, 0, 0.42 * flamePulse, 0.09, 0.42 * flamePulse),
+        'white',
+        {
+          tint: [0.30, 0.92, 1.0],
+          emissive: [0.12 * flamePulse, 0.78 * flamePulse, 1.0 * flamePulse],
+          alpha: 0.88,
+        }
+      );
+    }
+
+    // Phase 6 Kitchen-Shredder Ultimate: drifting dark/lit 3D wall & shelf shards behind Chef!
+    if (frac > 0.04 && sim.kitchenShards) {
+      for (let i = 0; i < sim.kitchenShards.length; i += 1) {
+        const sh = sim.kitchenShards[i];
+        const f = frac;
+        const sx = sh.baseX + sh.driftX * f * 2.2;
+        const sy = sh.baseY + sh.driftY * f * 1.8;
+        const sz = sh.baseZ + sh.driftZ * f * 1.6;
+        const rx = sim.time * sh.rotSpeedX * f;
+        const ry = sim.time * sh.rotSpeedY * f;
+        this._drawMesh(
+          this.meshes.box,
+          mat4TRS(sx, sy, sz, rx, ry, rx * 0.5, sh.sx, sh.sy, sh.sz),
+          sh.lit ? 'tileWall' : 'white',
+          {
+            tint: sh.lit ? [0.62, 0.56, 0.52] : [0.14, 0.13, 0.14],
+            emissive: sh.lit ? [0.35 * f, 0.10 * f, 0.08 * f] : [0.05 * f, 0.02 * f, 0.02 * f],
+            specPower: 24,
+            specStrength: 0.22,
+          }
+        );
       }
     }
 
-    const tofuMat = mat4TRS(tofuPosX, tofuPosY, tofuPosZ, tofuRx, 0, tofuRz, sx, sy, sz);
-    this._drawDynamicPoly(this.tofuBuf, sim.tofuMesh, tofuMat, 'tofu', {
-      tint: [1.0, 0.99, 0.96],
-      specPower: 34,
-      specStrength: 0.24,
-    });
+    // 5. EXACT 1:1 CHEF 3D MODEL AT CHEF_WORLD_Z = -18.0
+    this._renderChef(sim, CHEF_WORLD_Z);
 
-    // 5. Severed Tumbling 3D Tofu Chunks
+    // 6. PLAYER'S LIVE SLICED 3D TOFU BLOCK (crisp glide, NO bouncy hop or goofy squash!)
+    if (sim.state === 'defeat') {
+      // Shattered uniform diced tofu cubes scattering across the board!
+      for (let i = 0; i < sim.defeatDice.length; i += 1) {
+        const d = sim.defeatDice[i];
+        this._drawMesh(
+          this.meshes.box,
+          mat4TRS(d.x, d.y, d.z, d.rx, d.ry, d.rz, d.size, d.size, d.size),
+          'tofu',
+          { tint: [0.98, 0.96, 0.91], specPower: 22, specStrength: 0.16 }
+        );
+      }
+    } else {
+      let tofuPosX = sim.tofuX;
+      let tofuPosY = 0;
+      let tofuPosZ = tofuZ;
+      let tofuRx = 0;
+      const tofuRz = sim.tofuTilt; // Subtle micro-tilt <= 0.04 rad
+
+      if (sim.state === 'victory') {
+        const t = Math.min(1.0, sim.resultTimer / 0.42);
+        const ease = 1 - Math.pow(1 - t, 2);
+        if (sim.resultTimer <= 0.42) {
+          tofuPosX = sim.tofuX * (1 - ease);
+          tofuPosY = ease * 1.85 + Math.sin(t * Math.PI) * 0.45;
+          tofuPosZ = tofuZ + (CHEF_WORLD_Z + 0.35 - tofuZ) * ease;
+          tofuRx = -t * Math.PI * 1.4;
+        } else {
+          const rt = Math.min(1.5, sim.resultTimer - 0.42);
+          tofuPosX = rt * 0.25;
+          tofuPosY = Math.max(0.22, 1.85 - rt * rt * 1.2);
+          tofuPosZ = CHEF_WORLD_Z + 0.35 + rt * 0.7;
+          tofuRx = -Math.PI * 1.4 - rt * 2.0;
+        }
+      }
+
+      const tofuMat = mat4TRS(tofuPosX, tofuPosY, tofuPosZ, tofuRx, 0, tofuRz, 1, 1, 1);
+      this._drawDynamicPoly(this.tofuBuf, sim.tofuMesh, tofuMat, 'tofu', {
+        tint: [0.99, 0.98, 0.95],
+        specPower: 20,
+        specStrength: 0.14,
+      });
+    }
+
+    // 7. SEVERED TUMBLING 3D TOFU SLABS (at their real 3D world Z)
     for (let i = 0; i < sim.chunks.length; i += 1) {
       const c = sim.chunks[i];
-      const alpha = Math.max(0, Math.min(1, c.life / 0.45));
+      const alpha = Math.max(0, Math.min(1, c.life / 0.55));
       const cMat = mat4TRS(c.x, c.y, c.z, c.rx, c.ry, c.rz, 1, 1, 1);
       this._drawDynamicPoly(this.chunkBuf, c.mesh, cMat, 'tofu', {
         tint: [0.98, 0.96, 0.92],
-        specPower: 28,
-        specStrength: 0.2,
+        specPower: 22,
+        specStrength: 0.16,
         alpha,
       });
     }
 
-    // 6. 3D Wireframe Checkerboard Dicing Cage (Phase 3: 100-150cm)
-    if (sim.diceCageAlpha > 0.02) {
-      this._renderDiceCage(sim);
-    }
-
-    // 7. Dynamic Telegraph Beams & Cutting Plane Previews
+    // 8. TELEGRAPH RAYS, BOARD CORAL STREAKS & INCOMING 3D 4x4 CHECKERBOARD WIREFRAME CAGES
     for (let i = 0; i < sim.activeSlashes.length; i += 1) {
-      this._renderTelegraph(sim, sim.activeSlashes[i]);
+      const sl = sim.activeSlashes[i];
+      if (sl.isCage) {
+        this._renderIncomingDiceCage(sim, sl);
+      } else {
+        this._renderTelegraph(sim, sl);
+      }
     }
 
-    // 8. Bright White-Orange Slash Arcs
+    // 9. THICK BLOOM-HEAVY WHITE + CORAL-PINK STRIKE BEAMS (~180ms)
     for (let i = 0; i < sim.slashArcs.length; i += 1) {
       this._renderSlashArc(sim.slashArcs[i]);
     }
 
-    // 9. Crumb / Spark / Impact Particles
+    // 10. CRUMB / SPARK PARTICLES
     this._renderParticles(sim);
   }
 
   _renderChef(sim, chefZ) {
     const mode = sim.difficulty;
-    const coatTint =
-      mode === 'hard' ? [0.16, 0.24, 0.44] :
-      mode === 'extreme' ? [0.14, 0.14, 0.17] :
-      [0.96, 0.94, 0.90];
-    const bandTint =
-      mode === 'hard' ? [0.22, 0.56, 0.92] :
-      mode === 'extreme' ? [0.85, 0.14, 0.12] :
-      [0.92, 0.90, 0.86];
-
     const koAngle = sim.state === 'victory' && sim.koImpactPlayed
       ? Math.min(1.15, (sim.resultTimer - 0.42) * 2.6)
       : 0;
-    const bob = Math.sin(sim.time * 3.2) * 0.03;
+    const bob = Math.sin(sim.time * 2.8) * 0.025;
 
-    // Torso
+    const coatTint =
+      mode === 'hard' ? [0.12, 0.17, 0.34] : // Dark navy/indigo samurai kimono
+      mode === 'extreme' ? [0.11, 0.11, 0.12] : // Black outfit
+      [0.96, 0.95, 0.93]; // White chef coat
+
+    // Torso (scaled slightly heroic so Chef looms huge at 30cm & stays readable at 300cm)
     this._drawMesh(
       this.meshes.box,
-      mat4TRS(0, 0.88 + bob, chefZ - koAngle * 0.35, -koAngle * 0.55, 0, 0, 1.02, 1.15, 0.56),
+      mat4TRS(0, 1.02 + bob, chefZ - koAngle * 0.35, -koAngle * 0.55, 0, 0, 1.24, 1.38, 0.64),
       'chefCoat',
-      { tint: coatTint, specPower: 14, specStrength: 0.12 }
-    );
-    // Dark apron / obi sash
-    this._drawMesh(
-      this.meshes.box,
-      mat4TRS(0, 0.45 + bob, chefZ + 0.06 - koAngle * 0.25, -koAngle * 0.35, 0, 0, 1.06, 0.32, 0.52),
-      'counterDark',
-      { tint: mode === 'extreme' ? [0.55, 0.08, 0.08] : [0.16, 0.14, 0.15] }
+      { tint: coatTint, specPower: 14, specStrength: 0.10 }
     );
 
-    // Head
-    const headY = 1.72 + bob - koAngle * 0.18;
-    const headZ = chefZ - koAngle * 0.65;
-    this._drawMesh(
-      this.meshes.box,
-      mat4TRS(0, headY, headZ, -koAngle * 0.85, 0, 0, 0.54, 0.56, 0.52),
-      'white',
-      { tint: [0.92, 0.75, 0.62], specPower: 18, specStrength: 0.12 }
-    );
-    // Hachimaki headband
-    this._drawMesh(
-      this.meshes.box,
-      mat4TRS(0, headY + 0.17, headZ, -koAngle * 0.85, 0, 0, 0.57, 0.11, 0.55),
-      'chefCoat',
-      { tint: bandTint }
-    );
-    // Eyes (glow bright anime orange/red on attack telegraph or dizzy X on KO)
-    const eyeGlow = Math.max(sim.chefAnim.glint, sim.ultimateBlend * 0.85);
-    const eyeEmissive = sim.koImpactPlayed
-      ? [0.95, 0.85, 0.2]
-      : [0.95 * eyeGlow, 0.48 * eyeGlow, 0.12 * eyeGlow];
-    for (const ex of [-0.12, 0.12]) {
+    if (mode === 'normal') {
+      // Wrap-front chef coat lapel line + dark navy/black apron
       this._drawMesh(
         this.meshes.box,
-        mat4TRS(ex, headY + 0.03, headZ + 0.265, 0, 0, sim.koImpactPlayed ? 0.6 : 0, 0.1, 0.045, 0.03),
+        mat4TRS(0.08, 1.15 + bob, chefZ + 0.33 - koAngle * 0.35, -koAngle * 0.55, 0, 0.22, 0.05, 0.95, 0.03),
         'white',
-        { tint: [0.1, 0.08, 0.08], emissive: eyeEmissive }
+        { tint: [0.76, 0.74, 0.70] }
+      );
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(0, 0.46 + bob, chefZ + 0.08 - koAngle * 0.22, -koAngle * 0.35, 0, 0, 1.28, 0.56, 0.58),
+        'white',
+        { tint: [0.10, 0.12, 0.18], specPower: 12, specStrength: 0.08 }
+      );
+    } else if (mode === 'hard') {
+      // White inner V-collar + pleated dark hakama
+      for (const side of [-1, 1]) {
+        this._drawMesh(
+          this.meshes.box,
+          mat4TRS(side * 0.12, 1.56 + bob, chefZ + 0.33 - koAngle * 0.4, -koAngle * 0.55, 0, side * 0.45, 0.09, 0.42, 0.04),
+          'white',
+          { tint: [0.96, 0.96, 0.98] }
+        );
+      }
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(0, 0.42 + bob, chefZ + 0.06 - koAngle * 0.22, -koAngle * 0.35, 0, 0, 1.34, 0.62, 0.62),
+        'white',
+        { tint: [0.09, 0.11, 0.18] }
+      );
+    } else {
+      // Extreme (3-BLADE): dark brown trim + dark brown obi sash
+      for (const side of [-1, 1]) {
+        this._drawMesh(
+          this.meshes.box,
+          mat4TRS(side * 0.14, 1.48 + bob, chefZ + 0.33 - koAngle * 0.4, -koAngle * 0.55, 0, side * 0.38, 0.09, 0.52, 0.04),
+          'white',
+          { tint: [0.36, 0.22, 0.12] }
+        );
+      }
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(0, 0.52 + bob, chefZ + 0.06 - koAngle * 0.22, -koAngle * 0.35, 0, 0, 1.28, 0.34, 0.60),
+        'white',
+        { tint: [0.32, 0.19, 0.11] }
       );
     }
 
-    // Arms & Knives
-    const swing = sim.chefAnim.swingTimer > 0
-      ? Math.sin((sim.chefAnim.swingTimer / 0.24) * Math.PI)
-      : 0;
-    const dual = sim.chefAnim.dualKnives || mode === 'extreme';
+    // Head
+    const headY = 2.02 + bob - koAngle * 0.20;
+    const headZ = chefZ - koAngle * 0.72;
+    this._drawMesh(
+      this.meshes.box,
+      mat4TRS(0, headY, headZ, -koAngle * 0.85, 0, 0, 0.64, 0.68, 0.60),
+      'white',
+      { tint: [0.92, 0.76, 0.64], specPower: 18, specStrength: 0.10 }
+    );
 
-    // Right arm + primary Yanagiba chef knife
-    const rSwing = sim.chefAnim.swingSide >= 0 ? swing : swing * 0.3;
+    // Headgear / Hair per mode
+    if (mode === 'normal') {
+      // Short white cylindrical sushi-chef cap with grey band
+      this._drawMesh(
+        this.meshes.cyl,
+        mat4TRS(0, headY + 0.50, headZ, -koAngle * 0.85, 0, 0, 0.74, 0.40, 0.74),
+        'chefCoat',
+        { tint: [0.97, 0.96, 0.94] }
+      );
+      this._drawMesh(
+        this.meshes.cyl,
+        mat4TRS(0, headY + 0.33, headZ, -koAngle * 0.85, 0, 0, 0.76, 0.09, 0.76),
+        'white',
+        { tint: [0.46, 0.47, 0.49] }
+      );
+    } else if (mode === 'hard') {
+      // Long parted dark hair (no hat!)
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(0, headY + 0.32, headZ - 0.04, -koAngle * 0.85, 0, 0, 0.70, 0.18, 0.68),
+        'white',
+        { tint: [0.09, 0.09, 0.11] }
+      );
+      for (const side of [-1, 1]) {
+        this._drawMesh(
+          this.meshes.box,
+          mat4TRS(side * 0.35, headY - 0.04, headZ - 0.02, -koAngle * 0.85, 0, side * 0.08, 0.14, 0.88, 0.56),
+          'white',
+          { tint: [0.09, 0.09, 0.11] }
+        );
+      }
+    } else {
+      // Extreme: dark hair + headband
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(0, headY + 0.32, headZ - 0.02, -koAngle * 0.85, 0, 0, 0.68, 0.16, 0.64),
+        'white',
+        { tint: [0.10, 0.10, 0.11] }
+      );
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(0, headY + 0.21, headZ, -koAngle * 0.85, 0, 0, 0.68, 0.12, 0.64),
+        'white',
+        { tint: [0.22, 0.15, 0.12] }
+      );
+    }
+
+    // Stern eyes + angled dark eyebrows
+    const eyeGlow = Math.max(sim.chefAnim.glint, sim.ultimateBlend * 0.85);
+    const eyeEmissive = sim.koImpactPlayed
+      ? [0.95, 0.85, 0.2]
+      : [0.90 * eyeGlow, 0.35 * eyeGlow, 0.28 * eyeGlow];
+    for (const side of [-1, 1]) {
+      const ex = side * 0.14;
+      // Stern eye
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(ex, headY + 0.03, headZ + 0.31, 0, 0, sim.koImpactPlayed ? 0.6 : 0, 0.11, 0.045, 0.03),
+        'white',
+        { tint: [0.10, 0.08, 0.08], emissive: eyeEmissive }
+      );
+      // Angled dark eyebrow
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(ex, headY + 0.11, headZ + 0.315, 0, 0, -side * 0.24, 0.15, 0.036, 0.03),
+        'white',
+        { tint: [0.10, 0.08, 0.08] }
+      );
+    }
+
+    // Arms & Blades
+    const swing = sim.chefAnim.swingTimer > 0
+      ? Math.sin((sim.chefAnim.swingTimer / 0.22) * Math.PI)
+      : 0;
+    const dual = (mode === 'normal' && sim.chefAnim.dualKnives) || mode === 'extreme';
+    const bladeEmissive = [0.22 + eyeGlow * 0.45, 0.18 + eyeGlow * 0.25, 0.16 + eyeGlow * 0.2];
+
+    // Right arm + primary blade
+    const rSwing = sim.chefAnim.swingSide >= 0 ? swing : swing * 0.25;
     const rArmRx = -0.35 - rSwing * 1.45;
     this._drawMesh(
       this.meshes.box,
-      mat4TRS(0.68, 1.15 + bob, chefZ + 0.26, rArmRx, 0, -0.18, 0.26, 0.68, 0.26),
+      mat4TRS(0.82, 1.32 + bob, chefZ + 0.30, rArmRx, 0, -0.18, 0.30, 0.82, 0.30),
       'chefCoat',
       { tint: coatTint }
     );
-    // Primary knife blade
-    const bladeEmissive = [0.22 + eyeGlow * 0.5, 0.16 + eyeGlow * 0.25, 0.1];
+    // Primary knife / katana
+    const bladeLen = mode === 'hard' ? 1.55 : 1.25;
     this._drawMesh(
       this.meshes.box,
-      mat4TRS(0.64, 0.92 + bob - rSwing * 0.35, chefZ + 0.82, rArmRx + 0.35, 0, 0, 0.04, 0.14, 1.05),
+      mat4TRS(0.76, 1.05 + bob - rSwing * 0.4, chefZ + 0.96, rArmRx + 0.35, 0, 0, 0.045, 0.15, bladeLen),
       'white',
-      { tint: [0.92, 0.95, 1.0], emissive: bladeEmissive, specPower: 64, specStrength: 0.75 }
+      { tint: [0.93, 0.96, 1.0], emissive: bladeEmissive, specPower: 64, specStrength: 0.78 }
     );
+    // Round brass tsuba for Hard (IAIDO) katana
+    if (mode === 'hard') {
+      this._drawMesh(
+        this.meshes.cyl,
+        mat4TRS(0.76, 1.15 + bob - rSwing * 0.2, chefZ + 0.48, Math.PI * 0.5, 0, 0, 0.22, 0.03, 0.22),
+        'copper',
+        { tint: [0.95, 0.78, 0.36], specPower: 52, specStrength: 0.6 }
+      );
+    }
 
-    // Left arm + secondary knife (Dual knives in Phase 3+ or Extreme)
-    const lSwing = sim.chefAnim.swingSide < 0 ? swing : swing * 0.3;
+    // Left arm + secondary blade (Dual knives 100-300cm in Normal, or Extreme)
+    const lSwing = sim.chefAnim.swingSide < 0 ? swing : swing * 0.25;
     const lArmRx = -0.35 - lSwing * 1.45;
     this._drawMesh(
       this.meshes.box,
-      mat4TRS(-0.68, 1.15 + bob, chefZ + 0.26, lArmRx, 0, 0.18, 0.26, 0.68, 0.26),
+      mat4TRS(-0.82, 1.32 + bob, chefZ + 0.30, lArmRx, 0, 0.18, 0.30, 0.82, 0.30),
       'chefCoat',
       { tint: coatTint }
     );
     if (dual) {
       this._drawMesh(
         this.meshes.box,
-        mat4TRS(-0.64, 0.92 + bob - lSwing * 0.35, chefZ + 0.82, lArmRx + 0.35, 0, 0, 0.04, 0.14, 1.05),
+        mat4TRS(-0.76, 1.05 + bob - lSwing * 0.4, chefZ + 0.96, lArmRx + 0.35, 0, 0, 0.045, 0.15, 1.25),
         'white',
-        { tint: [0.92, 0.95, 1.0], emissive: bladeEmissive, specPower: 64, specStrength: 0.75 }
+        { tint: [0.93, 0.96, 1.0], emissive: bladeEmissive, specPower: 64, specStrength: 0.78 }
       );
     }
 
-    // 3-BLADE (Extreme): 3rd knife clenched horizontally in Chef's mouth!
+    // 3-BLADE (Extreme): 3rd blade gripped horizontally in mouth!
     if (mode === 'extreme') {
       this._drawMesh(
         this.meshes.box,
-        mat4TRS(0.14, headY - 0.14, headZ + 0.32, 0, 0.12, 0.06, 1.18, 0.09, 0.03),
+        mat4TRS(0.16, headY - 0.16, headZ + 0.36, 0, 0.10, 0.05, 1.45, 0.09, 0.032),
         'white',
-        { tint: [0.95, 0.97, 1.0], emissive: [0.55, 0.18, 0.12], specPower: 64, specStrength: 0.8 }
+        { tint: [0.95, 0.97, 1.0], emissive: [0.55, 0.20, 0.18], specPower: 64, specStrength: 0.8 }
       );
     }
   }
 
   _renderTelegraph(sim, slash) {
     const progress = Math.max(0, Math.min(1, slash.elapsed / Math.max(0.05, slash.telegraph)));
-    let vis = 0.45 + progress * 0.55;
-
-    // Phase 4 Phantom Cuts: telegraph flashes brightly then fades to 0 before cutting!
-    if (slash.phantom) {
-      if (progress < 0.42) {
-        vis = 0.95;
-      } else {
-        vis = Math.max(0, 1 - (progress - 0.42) / 0.22);
-      }
-    }
-    if (vis <= 0.02) return;
-
-    const pulse = 0.85 + 0.15 * Math.sin(sim.time * 28);
+    const pulse = 0.88 + 0.12 * Math.sin(sim.time * 26);
     const angleZ = Math.atan2(slash.ny, slash.nx);
+    const tofuZ = sim.tofuZ || 0;
 
-    // Glowing white-to-orange line projected onto the hinoki board
-    const lineColor = slash.iaido
-      ? [0.45, 0.82, 1.0]
-      : [1.0, 0.88 - progress * 0.45, 0.45 - progress * 0.35];
-
+    // 1. ALWAYS draw glowing pink/coral laser streak (落刀处) on the wooden cutting board surface!
+    // (In Phase 4 Invisible Slashes, this board streak is the ONLY clue!)
+    const boardAlpha = slash.phantom ? (0.48 + progress * 0.42) : (0.62 + progress * 0.35);
+    const boardCol = slash.iaido ? [0.55, 0.85, 1.0] : [1.0, 0.42, 0.46];
+    const streakLen = Math.max(4.5, Math.abs(CHEF_WORLD_Z - tofuZ) + 1.5);
+    const streakCenterZ = (tofuZ + 1.2 + CHEF_WORLD_Z) * 0.5;
     this._drawMesh(
       this.meshes.box,
-      mat4TRS(slash.x, 0.015, -1.6, 0, 0, 0, 0.032 + progress * 0.022, 0.01, 5.4),
+      mat4TRS(slash.x, 0.012, streakCenterZ, 0, 0, 0, 0.024 + progress * 0.018, 0.008, streakLen),
       'white',
       {
-        tint: lineColor,
-        emissive: [lineColor[0] * 0.95 * pulse, lineColor[1] * 0.85 * pulse, lineColor[2] * 0.65],
-        alpha: vis * 0.92,
+        tint: boardCol,
+        emissive: [boardCol[0] * 1.15 * pulse, boardCol[1] * 0.95 * pulse, boardCol[2] * 0.95 * pulse],
+        alpha: boardAlpha,
       }
     );
 
-    // Faint 3D cutting-plane preview sheet rising from the cut line
-    this._drawMesh(
-      this.meshes.box,
-      mat4TRS(slash.x, slash.y + 0.25, -0.4, 0, 0, angleZ, 0.014, 1.35, 3.2),
-      'white',
-      {
-        tint: lineColor,
-        emissive: [lineColor[0] * 0.65, lineColor[1] * 0.45, lineColor[2] * 0.25],
-        alpha: vis * (slash.iaido ? 0.32 : 0.22),
-      }
-    );
+    // 2. Hair-thin glowing white ray across 3D cutting plane (COMPLETELY HIDDEN when slash.phantom!)
+    if (!slash.phantom) {
+      const airAlpha = 0.55 + progress * 0.45;
+      const airCol = slash.iaido ? [0.75, 0.94, 1.0] : [1.0, 0.98, 0.98];
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(slash.x, slash.y + 0.24, tofuZ, 0, 0, angleZ, 0.010, 2.6, 0.018),
+        'white',
+        {
+          tint: airCol,
+          emissive: [airCol[0] * 1.25 * pulse, airCol[1] * 1.20 * pulse, airCol[2] * 1.20 * pulse],
+          alpha: airAlpha,
+        }
+      );
+      // Subtle depth tracer line running from chef toward cutting plane
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(slash.x, slash.y + 0.24, streakCenterZ, 0, 0, angleZ, 0.006, 1.8, streakLen),
+        'white',
+        {
+          tint: airCol,
+          emissive: [airCol[0] * 0.55, airCol[1] * 0.42, airCol[2] * 0.45],
+          alpha: airAlpha * 0.14,
+        }
+      );
+    }
   }
 
+  /** Incoming 3D 4x4 Checkerboard Wireframe Cage (Phase 3: 100-150cm) physically traveling down one lane */
+  _renderIncomingDiceCage(sim, cage) {
+    const halfW = cage.halfW || (BOARD_HALF_W * 0.42);
+    const cz = cage.currentZ;
+    const tofuZ = sim.tofuZ || 0;
+    const cageH = 1.15;
+    const cageDepth = 0.45;
+
+    // Pink/coral guide rails along the cutting board marking the lethal lane!
+    const railLen = Math.max(4.0, Math.abs(CHEF_WORLD_Z - tofuZ) + 1.5);
+    const railCenterZ = (tofuZ + 1.2 + CHEF_WORLD_Z) * 0.5;
+    for (const side of [-1, 1]) {
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(cage.x + side * halfW, 0.014, railCenterZ, 0, 0, 0, 0.032, 0.010, railLen),
+        'white',
+        { tint: [1.0, 0.42, 0.48], emissive: [1.0, 0.38, 0.44], alpha: 0.9 }
+      );
+    }
+
+    // 4x4 Glowing White Wireframe Grid Bars advancing toward tofuZ!
+    const barCol = [1.0, 0.99, 0.99];
+    const barEm = [1.15, 1.10, 1.12];
+    // 5 vertical bars across the lane width
+    for (let i = 0; i <= 4; i += 1) {
+      const gx = (cage.x - halfW) + (i / 4) * (halfW * 2);
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(gx, cageH * 0.5 + 0.04, cz, 0, 0, 0, 0.018, cageH, 0.022),
+        'white',
+        { tint: barCol, emissive: barEm, alpha: 0.92 }
+      );
+    }
+    // 5 horizontal bars from board to top of cage
+    for (let j = 0; j <= 4; j += 1) {
+      const gy = 0.06 + (j / 4) * cageH;
+      this._drawMesh(
+        this.meshes.box,
+        mat4TRS(cage.x, gy, cz, 0, 0, 0, halfW * 2, 0.018, 0.022),
+        'white',
+        { tint: barCol, emissive: barEm, alpha: 0.92 }
+      );
+    }
+    // Outer depth frame bars so it reads unmistakably as a 3D incoming wireframe cage
+    for (const sx of [-1, 1]) {
+      for (const sy of [0.06, cageH + 0.06]) {
+        this._drawMesh(
+          this.meshes.box,
+          mat4TRS(cage.x + sx * halfW, sy, cz - cageDepth * 0.5, 0, 0, 0, 0.022, 0.022, cageDepth),
+          'white',
+          { tint: [1.0, 0.55, 0.58], emissive: [1.0, 0.45, 0.50], alpha: 0.85 }
+        );
+      }
+    }
+  }
+
+  /** Thick bloom-heavy bright white strike beam with warm coral-pink core (~180ms) */
   _renderSlashArc(arc) {
     const t = Math.max(0, Math.min(1, arc.life / arc.maxLife));
     const angleZ = Math.atan2(arc.ny, arc.nx);
-    const col = arc.ultimate ? [1.0, 0.32, 0.22] : [1.0, 0.82, 0.48];
+    const az = arc.z ?? 0;
+
+    // Outer bloom-heavy bright white beam
     this._drawMesh(
       this.meshes.box,
-      mat4TRS(arc.x, arc.y + 0.22, 0, 0, 0, angleZ, 0.045 * t + 0.012, 1.9, 3.8),
+      mat4TRS(arc.x, arc.y + 0.24, az, 0, 0, angleZ, 0.11 * t + 0.024, 3.2, 2.2),
       'white',
       {
-        tint: [1, 1, 1],
-        emissive: [col[0] * 1.4, col[1] * 1.1, col[2] * 0.9],
-        alpha: t * 0.9,
+        tint: [1.0, 0.98, 0.98],
+        emissive: [1.5, 1.45, 1.45],
+        alpha: t * 0.92,
       }
     );
-  }
-
-  _renderDiceCage(sim) {
-    const a = sim.diceCageAlpha * (0.45 + 0.15 * Math.sin(sim.diceCagePhase * 3.0));
-    const col = [1.0, 0.56, 0.22];
-    // Vertical grid ribs framing the cutting board
-    for (let i = -3; i <= 3; i += 1) {
-      const gx = i * 0.48;
-      this._drawMesh(
-        this.meshes.box,
-        mat4TRS(gx, 0.45, -1.0, 0, 0, 0, 0.012, 0.95, 4.2),
-        'white',
-        { tint: col, emissive: [0.85, 0.38, 0.12], alpha: a * 0.42 }
-      );
-    }
-    // Horizontal crossbars
-    for (let j = 0; j < 4; j += 1) {
-      const gy = 0.18 + j * 0.24;
-      this._drawMesh(
-        this.meshes.box,
-        mat4TRS(0, gy, -0.5, 0, 0, 0, BOARD_HALF_W * 2, 0.014, 0.014),
-        'white',
-        { tint: col, emissive: [0.9, 0.42, 0.14], alpha: a * 0.65 }
-      );
-    }
+    // Warm coral-pink core along the cutting plane & board
+    this._drawMesh(
+      this.meshes.box,
+      mat4TRS(arc.x, 0.022, az - 1.4, 0, 0, 0, 0.09 * t + 0.02, 0.018, 4.8),
+      'white',
+      {
+        tint: [1.0, 0.45, 0.48],
+        emissive: [1.4, 0.45, 0.48],
+        alpha: t * 0.95,
+      }
+    );
   }
 
   _renderParticles(sim) {
@@ -1129,17 +1328,17 @@ export class IzakayaRenderer3D {
         {
           tint: isSpark ? [1.0, 0.85, 0.32] : isSteam ? [0.95, 0.94, 0.92] : [0.98, 0.96, 0.90],
           emissive: isSpark ? [1.0, 0.65, 0.15] : [0, 0, 0],
-          alpha: isSteam ? a * 0.14 : a * 0.92,
+          alpha: isSteam ? a * 0.16 : a * 0.92,
         }
       );
     }
   }
 
-  /** Live 3D Steaming Miso Soup Bowl Scene rendered on Defeat (<10% tofu remaining) */
+  /** Live 3D Dark-Red & Black Lacquer Miso Soup Bowl Scene on Defeat (<10% tofu) */
   _renderMisoSoupScene(sim, aspect) {
     const gl = this.gl;
-    const t = sim.resultTimer;
-    const orbit = t * 0.38;
+    const t = sim.resultTimer - 0.95;
+    const orbit = t * 0.34;
     const camPos = [Math.sin(orbit) * 2.75, 2.35, Math.cos(orbit) * 2.75];
     const lookAt = [0, 0.25, 0];
 
@@ -1148,7 +1347,7 @@ export class IzakayaRenderer3D {
     gl.uniformMatrix4fv(this.locs.uViewProj, false, mat4Mul(proj, view));
     gl.uniform3f(this.locs.uCamPos, camPos[0], camPos[1], camPos[2]);
 
-    // Hinoki tray beneath the miso bowl (extra wide for 16:9 widescreen)
+    // Hinoki tray beneath the miso bowl
     this._drawMesh(
       this.meshes.box,
       mat4TRS(0, -0.08, 0, 0, 0, 0, 8.8, 0.16, 8.8),
@@ -1156,18 +1355,18 @@ export class IzakayaRenderer3D {
       { uvScale: [3.2, 3.2], specPower: 30, specStrength: 0.25 }
     );
 
-    // Dark lacquer / stoneware Miso Soup Bowl
+    // Glossy Black exterior & Deep Vermilion-Red interior Lacquer Miso Soup Bowl
     this._drawMesh(
       this.meshes.bowl,
-      mat4TRS(0, 0.0, 0, 0, 0, 0, 1.05, 1.1, 1.05),
-      'ceramic',
-      { specPower: 48, specStrength: 0.45 }
+      mat4TRS(0, 0.0, 0, 0, 0, 0, 1.05, 1.12, 1.05),
+      'lacquerBowl',
+      { specPower: 56, specStrength: 0.52 }
     );
 
     // Swirling golden-amber Miso Broth surface
     this._drawMesh(
       this.meshes.cyl,
-      mat4TRS(0, 0.46, 0, 0, t * 0.18, 0, 1.82, 0.04, 1.82),
+      mat4TRS(0, 0.46, 0, 0, t * 0.16, 0, 1.82, 0.04, 1.82),
       'misoSoup',
       { specPower: 40, specStrength: 0.35 }
     );
@@ -1175,12 +1374,12 @@ export class IzakayaRenderer3D {
     // Floating diced tofu cubes bobbing in the broth
     for (let i = 0; i < sim.misoCubes.length; i += 1) {
       const c = sim.misoCubes[i];
-      const bob = Math.sin(t * 2.4 + c.phase) * 0.025;
+      const bob = Math.sin(t * 2.4 + c.phase) * 0.024;
       this._drawMesh(
         this.meshes.box,
         mat4TRS(c.x, 0.48 + bob, c.z, bob * 3, c.rot + t * 0.25, bob * 2, c.size, c.size, c.size),
         'tofu',
-        { tint: [1.0, 0.98, 0.93], specPower: 28, specStrength: 0.2 }
+        { tint: [1.0, 0.98, 0.93], specPower: 26, specStrength: 0.18 }
       );
     }
 
@@ -1196,7 +1395,7 @@ export class IzakayaRenderer3D {
       );
     }
 
-    // Wooden chopsticks resting across the rim of the bowl
+    // Wooden chopsticks resting across the rim
     for (const offset of [-0.06, 0.06]) {
       this._drawMesh(
         this.meshes.box,
@@ -1206,7 +1405,7 @@ export class IzakayaRenderer3D {
       );
     }
 
-    // Rising steam particles
+    // Rising soft steam particles
     this._renderParticles(sim);
   }
 
